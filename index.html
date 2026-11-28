@@ -406,6 +406,7 @@ function showDashboardShell(user) {
   $('welcome').textContent = 'Bienvenue ' + (user.user_metadata?.full_name || user.email || '');
   $('date').value = localDate();
 }
+
 async function showDashboard(user) {
   showDashboardShell(user);
   setStatus('Compte connecté. Chargement des données...');
@@ -430,7 +431,27 @@ async function showDashboard(user) {
 
     if (isAdmin) {
       try {
- async function loadAdminMembers() {
+        await loadAdminMembers();
+      } catch (adminError) {
+        console.error('Erreur Administration:', adminError);
+        setMessage(
+          'adminMessage',
+          'Erreur : ' + adminError.message,
+          true
+        );
+      }
+    }
+
+    setStatus('✓ Compte connecté à VOLAMASO.');
+  } catch (error) {
+    setStatus(
+      'Erreur de chargement : ' + (error.message || error),
+      true
+    );
+  }
+}
+
+async function loadAdminMembers() {
   const container = $('adminMembers');
 
   if (!container.dataset.eventsReady) {
@@ -527,25 +548,8 @@ async function showDashboard(user) {
       ${actions}
     </div>`;
   }).join('');
- }
-      } catch (adminError) {
-        console.error('Erreur Administration:', adminError);
-        setMessage(
-          'adminMessage',
-          'Erreur : ' + adminError.message,
-          true
-        );
-      }
-    }
-
-    setStatus('✓ Compte connecté à VOLAMASO.');
-  } catch (error) {
-    setStatus(
-      'Erreur de chargement : ' + (error.message || error),
-      true
-    );
-  }
 }
+  
 async function loadCategories() {
   const {data,error} = await supabase.from('categories')
     .select('id,name,transaction_type')
