@@ -192,6 +192,188 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 </main>
 <footer>VOLAMASO V2.2 © 2026 - Gestion financière</footer>
 
+<script>
+(function () {
+  const translations = {
+    "Votre gestion financière simplifiée": ["Ny fitantanana ny volanao mora kokoa", "Your simplified financial management"],
+    "Démarrage de VOLAMASO...": ["Manomboka ny VOLAMASO...", "Starting VOLAMASO..."],
+    "Connexion": ["Fidirana", "Login"],
+    "Adresse email": ["Adiresy mailaka", "Email address"],
+    "Mot de passe": ["Teny miafina", "Password"],
+    "Se connecter": ["Hiditra", "Log in"],
+    "Créer un compte": ["Hamorona kaonty", "Create an account"],
+    "Nom complet": ["Anarana feno", "Full name"],
+    "6 caractères minimum": ["Litera 6 farafahakeliny", "At least 6 characters"],
+    "Créer mon compte": ["Hamorona ny kaontiko", "Create my account"],
+    "Protection VOLAMASO": ["Fiarovana VOLAMASO", "VOLAMASO security"],
+    "Scannez ce QR code avec Google Authenticator.": ["Sakano amin'ny Google Authenticator ity QR code ity.", "Scan this QR code with Google Authenticator."],
+    "Clé de configuration :": ["Lakilen'ny fametrahana :", "Setup key:"],
+    "Code à 6 chiffres": ["Kaody misy isa 6", "6-digit code"],
+    "Vérifier le code": ["Hamarino ny kaody", "Verify code"],
+    "Réinitialiser le mot de passe": ["Hamerina ny teny miafina", "Reset password"],
+    "Entrez votre nouveau mot de passe.": ["Ampidiro ny teny miafina vaovao.", "Enter your new password."],
+    "Nouveau mot de passe": ["Teny miafina vaovao", "New password"],
+    "Confirmer le mot de passe": ["Hamarino ny teny miafina", "Confirm password"],
+    "Répétez le mot de passe": ["Avereno ny teny miafina", "Repeat password"],
+    "Enregistrer le nouveau mot de passe": ["Tehirizo ny teny miafina vaovao", "Save new password"],
+    "Tableau de bord": ["Tabilao fitantanana", "Dashboard"],
+    "Actualiser": ["Havaozy", "Refresh"],
+    "Solde disponible": ["Vola sisa", "Available balance"],
+    "Calculé à partir de vos transactions": ["Kajiana avy amin'ny fifanakalozam-bolanao", "Calculated from your transactions"],
+    "Entrées d'argent": ["Vola miditra", "Income"],
+    "Sorties d'argent": ["Vola mivoaka", "Expenses"],
+    "Nombre d'opérations": ["Isan'ny asa", "Number of transactions"],
+    "Nouvelle opération": ["Fampidirana asa vaovao", "New transaction"],
+    "Type d'opération": ["Karazana asa", "Transaction type"],
+    "Catégorie": ["Sokajy", "Category"],
+    "Chargement...": ["Eo am-piandrasana...", "Loading..."],
+    "Aucune catégorie disponible": ["Tsy misy sokajy", "No category available"],
+    "Montant en Ariary": ["Vola amin'ny Ariary", "Amount in Ariary"],
+    "Exemple : 50000": ["Ohatra : 50000", "Example: 50000"],
+    "Description (facultatif)": ["Fanazavana (tsy voatery)", "Description (optional)"],
+    "Détails de l'opération": ["Antsipirian'ny asa", "Transaction details"],
+    "Date": ["Daty", "Date"],
+    "Enregistrer l'opération": ["Tehirizo ny asa", "Save transaction"],
+    "Annuler la modification": ["Aoka ny fanovana", "Cancel editing"],
+    "Résumé des dépenses": ["Famintinana ny vola", "Expense summary"],
+    "Répartition globale des entrées et sorties": ["Fizarana ankapoben'ny vola miditra sy mivoaka", "Overall income and expense breakdown"],
+    "Entrées": ["Vola miditra", "Income"],
+    "Sorties": ["Vola mivoaka", "Expenses"],
+    "Les pourcentages sont calculés sur le total des entrées et sorties.": ["Kajiana amin'ny fitambaran'ny vola miditra sy mivoaka ny isan-jato.", "Percentages are calculated from total income and expenses."],
+    "Exporter CSV": ["Hamoaka CSV", "Export CSV"],
+    "Imprimer / PDF": ["Hanao pirinty / PDF", "Print / PDF"],
+    "Historique des opérations": ["Tantaran'ny asa", "Transaction history"],
+    "Rechercher...": ["Hitady...", "Search..."],
+    "Tous les types": ["Karazana rehetra", "All types"],
+    "Toutes catégories": ["Sokajy rehetra", "All categories"],
+    "Gestion des catégories": ["Fitantanana sokajy", "Category management"],
+    "Nom de la catégorie": ["Anaran'ny sokajy", "Category name"],
+    "Exemple : Santé": ["Ohatra : Fahasalamana", "Example: Health"],
+    "Type": ["Karazana", "Type"],
+    "Ajouter une catégorie": ["Hanampy sokajy", "Add category"],
+    "Aucune catégorie.": ["Tsy misy sokajy.", "No categories."],
+    "Administration": ["Fitantanana", "Administration"],
+    "Gestion des membres VOLAMASO": ["Fitantanana ny mpikambana VOLAMASO", "VOLAMASO member management"],
+    "Actualiser les membres": ["Havaozy ny mpikambana", "Refresh members"],
+    "Chargement des membres...": ["Eo am-pakana ny mpikambana...", "Loading members..."],
+    "Aucun membre trouvé.": ["Tsy nahitana mpikambana.", "No members found."],
+    "Téléphone :": ["Finday :", "Phone:"],
+    "WhatsApp :": ["WhatsApp :", "WhatsApp:"],
+    "Rôle :": ["Andraikitra :", "Role:"],
+    "Statut :": ["Sata :", "Status:"],
+    "Approuvé": ["Ekena", "Approved"],
+    "Refusé": ["Lavina", "Rejected"],
+    "En attente": ["Miandry", "Pending"],
+    "Administrateur protégé": ["Mpitantana voaaro", "Protected administrator"],
+    "Accepter": ["Manaiky", "Approve"],
+    "Refuser": ["Mandà", "Reject"],
+    "Modifier": ["Hanova", "Edit"],
+    "Supprimer": ["Hamafa", "Delete"],
+    "Mon compte": ["Ny kaontiko", "My account"],
+    "Déconnexion": ["Hivoaka", "Log out"],
+    "Sans description": ["Tsy misy fanazavana", "No description"],
+    "Aucune opération.": ["Tsy misy asa.", "No transactions."],
+    "Aucune opération ne correspond à votre recherche.": ["Tsy misy asa mifanaraka amin'ny fikarohanao.", "No transactions match your search."],
+    "Entrée": ["Vola miditra", "Income"],
+    "Sortie": ["Vola mivoaka", "Expense"],
+    "ENTRÉE": ["VOLA MIDITRA", "INCOME"],
+    "SORTIE": ["VOLA MIVOAKA", "EXPENSE"],
+    "Connecté :": ["Tafiditra :", "Logged in:"]
+  };
+
+  function translateText(value, lang) {
+    const original = value.trim();
+    if (!original) return value;
+
+    let key = original;
+    let entry = translations[key];
+
+    if (!entry) {
+      for (const [source, options] of Object.entries(translations)) {
+        if (original === options[0] || original === options[1]) {
+          key = source;
+          entry = options;
+          break;
+        }
+      }
+    }
+
+    if (entry) {
+      const translated = lang === "mg" ? entry[0] :
+                         lang === "en" ? entry[1] : key;
+      return value.replace(original, translated);
+    }
+
+    const prefixes = ["Bienvenue ", "Connecté : ", "Téléphone : ", "WhatsApp : ", "Rôle : ", "Statut : ", "Erreur : "];
+    for (const prefix of prefixes) {
+      if (original.startsWith(prefix)) {
+        const translatedPrefix = translations[prefix.trim()];
+        if (translatedPrefix) {
+          const p = lang === "mg" ? translatedPrefix[0] :
+                    lang === "en" ? translatedPrefix[1] : prefix.trim();
+          return value.replace(original, p + original.slice(prefix.length));
+        }
+      }
+    }
+
+    const count = original.match(/^(\d+)\s+opération\(s\)$/);
+    if (count) {
+      const label = lang === "mg" ? "asa" : lang === "en" ? "transaction(s)" : "opération(s)";
+      return count[1] + " " + label;
+    }
+
+    return value;
+  }
+
+  function applyLanguage(lang) {
+    document.documentElement.lang = lang === "mg" ? "mg" : lang;
+
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT
+    );
+
+    let node;
+    while ((node = walker.nextNode())) {
+      const translated = translateText(node.nodeValue, lang);
+      if (translated !== node.nodeValue) node.nodeValue = translated;
+    }
+
+    document.querySelectorAll("input[placeholder], textarea[placeholder], [aria-label]").forEach(el => {
+      ["placeholder", "aria-label"].forEach(attr => {
+        if (el.hasAttribute(attr)) {
+          el.setAttribute(attr, translateText(el.getAttribute(attr), lang));
+        }
+      });
+    });
+  }
+
+  const selector = document.getElementById("languageSelect");
+  if (!selector) return;
+
+  let saved = "mg";
+  try {
+    saved = localStorage.getItem("volamaso_language") || "mg";
+  } catch (error) {}
+
+  selector.value = saved;
+  applyLanguage(saved);
+
+  selector.addEventListener("change", function () {
+    const lang = selector.value;
+    try {
+      localStorage.setItem("volamaso_language", lang);
+    } catch (error) {}
+    applyLanguage(lang);
+  });
+
+  observer.observe(document.body, {
+  childList: true,
+  subtree: true
+});
+})();
+</script>
+  
 <script type="module">
 import { supabase } from './supabase.js';
 console.log('VOLAMASO MODULE DEMARRE');
