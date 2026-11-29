@@ -457,7 +457,16 @@ async function loadAdminMembers() {
   if (!container.dataset.eventsReady) {
     container.dataset.eventsReady = 'true';
 
-    $('adminRefreshBtn').addEventListener('click', async () => {
+$('adminRefreshBtn').addEventListener('click', async () => {
+  setMessage('adminMessage', 'Actualisation en cours...');
+
+  try {
+    await loadAdminMembers();
+    setMessage('adminMessage', 'Liste actualisée.');
+  } catch (error) {
+    setMessage('adminMessage', 'Erreur : ' + error.message, true);
+  }
+});
       try {
         await loadAdminMembers();
         setMessage('adminMessage', 'Liste actualisée.');
