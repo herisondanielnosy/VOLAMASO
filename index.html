@@ -654,7 +654,38 @@ function showPasswordRecovery() {
   $('dashboard').classList.add('hidden');
   $('resetPasswordSection').classList.remove('hidden');
 }
-  
+  $('forgotPasswordBtn').addEventListener('click', () => {
+  $('forgotPasswordArea').classList.toggle('hidden');
+  $('recoveryEmail').value = $('loginEmail').value.trim();
+});
+
+$('sendRecoveryBtn').addEventListener('click', async () => {
+  const email = $('recoveryEmail').value.trim();
+
+  if (!email) {
+    return setMessage('recoveryMessage', 'Ampidiro ny adiresy email.', true);
+  }
+
+  const button = $('sendRecoveryBtn');
+  button.disabled = true;
+
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+
+    if (error) throw error;
+
+    setMessage(
+      'recoveryMessage',
+      'Rohy famerenana mot de passe nalefa. Jereo ny email-nao.'
+    );
+  } catch (error) {
+    setMessage('recoveryMessage', 'Erreur : ' + error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
 $('updatePasswordBtn').addEventListener('click', async () => {
   const password = $('newPassword').value;
   const confirmPassword = $('confirmPassword').value;
