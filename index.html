@@ -168,6 +168,48 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 </p>
 
  </div>
+ <!-- VOLAMASO PRESENTATION -->
+<section id="volamasoPresentation"
+  style="margin:20px 0;padding:16px;background:#102747;color:white;border-radius:14px">
+
+  <h2 style="text-align:center;color:white">
+    🌟 FANTARO NY VOLAMASO
+  </h2>
+
+  <div id="presentationSlide"
+    style="background:white;color:#183b32;padding:18px;border-radius:12px;min-height:220px">
+
+    <h3>1. INONA NY VOLAMASO?</h3>
+    <p>
+      VOLAMASO dia sehatra nomerika natao hanamorana
+      ny fitantanana ny vola sy ny antontan-taratasy.
+    </p>
+    <p>
+      Natao hanampiana ny olon-tsotra sy ny orinasa
+      handamina tsara ny fiainany ara-bola.
+    </p>
+
+  </div>
+
+  <div style="display:flex;gap:8px;margin-top:14px">
+    <button type="button" id="previousSlideBtn"
+      style="flex:1;padding:12px">
+      ◀ MIVERINA
+    </button>
+
+    <button type="button" id="nextSlideBtn"
+      style="flex:1;padding:12px">
+      MANARAKA ▶
+    </button>
+  </div>
+
+  <p id="slideCounter"
+    style="text-align:center;color:white;margin-bottom:0">
+    Slide 1 / 6
+  </p>
+
+</section>
+<!-- FIN VOLAMASO PRESENTATION -->
  <div id="approvalNotice" class="hidden"
      style="padding:14px;margin:14px 0;background:#fff3cd;color:#856404;border:1px solid #ffe08a;border-radius:10px;font-weight:bold;text-align:center">
   ⏳ Miandry ny fanekena avy amin'ny Administrateur ny kaontinao.
@@ -1373,6 +1415,96 @@ async function initializeApp() {
 }
   
 initializeApp();
+</script>
+ 
+<script>
+const volamasoSlides = [
+  {
+    title: "1. INONA NY VOLAMASO?",
+    body: `
+      <p>VOLAMASO dia sehatra nomerika natao hanamorana ny fitantanana ny vola sy ny antontan-taratasy.</p>
+      <p>Natao hanampiana ny olon-tsotra sy ny orinasa handamina tsara ny fiainany ara-bola.</p>
+    `
+  },
+  {
+    title: "2. TANJONA SY TOMBONTSOA",
+    body: `
+      <p>• Mandamina ny vola miditra sy mivoaka.</p>
+      <p>• Manampy amin'ny fanaraha-maso ny tahiry sy ny fandaniana.</p>
+      <p>• Mampiroborobo ny mangarahara sy ny fahaiza-mitantana.</p>
+      <p>• Miaro ny mombamomba ny mpikambana.</p>
+    `
+  },
+  {
+    title: "3. ANDRAIKITRA SY ANJARA",
+    body: `
+      <p><strong>Mpikambana:</strong> Mampiasa ny VOLAMASO sy manaraka ny fitsipika.</p>
+      <p><strong>Semi-Admin:</strong> Manampy amin'ny fampahafantarana sy fitarihana ireo mpikambana.</p>
+      <p><strong>Admin:</strong> Mitantana sy manara-maso ny sehatra ary manapa-kevitra momba ny fankatoavana.</p>
+    `
+  },
+  {
+    title: "4. FANDRAISANA ANJARA",
+    body: `
+      <p><strong>5 000 Ar isan-taona</strong> ny saram-pandraisana anjara.</p>
+      <p><strong>500 Ar isam-bolana</strong> ny vola fandraisana anjara amin'ny tahirim-piarahamonina.</p>
+      <p>Mitovy amin'izany ny adidy ho an'ny mpikambana rehetra, anisan'izany ny Semi-Admin.</p>
+    `
+  },
+  {
+    title: "5. RAFITRA SEMI-ADMIN",
+    body: `
+      <p>• Misy fetra 20 ny isan'ny Semi-Admin.</p>
+      <p>• Manomboka amin'ny olona faha-11 dia 500 Ar isaky ny olona voaisa araka ny fepetra no kajiana.</p>
+      <p>• Tanjona ny hahazoana mpikambana mavitrika 89.</p>
+      <p>• Mety hisy valisoa 50 000 Ar isam-bolana raha feno ny fepetra.</p>
+      <p>Miankina amin'ny tombom-barotra voamarina sy ny faneken'ny Admin izany. Tsy valisoa azo antoka na antoka hahazoana vola.</p>
+    `
+  },
+  {
+    title: "6. BOATIN-DRAKITRA NOMERIKA",
+    body: `
+      <p>Kasaina hampidirina ao amin'ny VOLAMASO ny toerana manokana hitahirizana sy handaminana antontan-taratasy.</p>
+      <p>Ohatra: faktiora, rosia, antontan-taratasy ara-bola, fifanarahana ary rakitra hafa.</p>
+      <p>Ny tanjona dia ny hiarovana ny rakitra ka ny tompony ihany no mahazo miditra aminy.</p>
+      <p><strong>Fomba fidirana:</strong> Misoratra anarana → manamarina email → miandry ny fankatoavan'ny Admin → mampiasa ny VOLAMASO.</p>
+    `
+  }
+];
+
+let currentVolamasoSlide = 0;
+
+function showVolamasoSlide() {
+  const slide = volamasoSlides[currentVolamasoSlide];
+
+  document.getElementById('presentationSlide').innerHTML =
+    `<h3>${slide.title}</h3>${slide.body}`;
+
+  document.getElementById('slideCounter').textContent =
+    `Slide ${currentVolamasoSlide + 1} / ${volamasoSlides.length}`;
+
+  document.getElementById('previousSlideBtn').disabled =
+    currentVolamasoSlide === 0;
+
+  document.getElementById('nextSlideBtn').disabled =
+    currentVolamasoSlide === volamasoSlides.length - 1;
+}
+
+document.getElementById('previousSlideBtn').addEventListener('click', () => {
+  if (currentVolamasoSlide > 0) {
+    currentVolamasoSlide--;
+    showVolamasoSlide();
+  }
+});
+
+document.getElementById('nextSlideBtn').addEventListener('click', () => {
+  if (currentVolamasoSlide < volamasoSlides.length - 1) {
+    currentVolamasoSlide++;
+    showVolamasoSlide();
+  }
+});
+
+showVolamasoSlide();
 </script>
  
 <section class="section no-print" id="socialSection"
