@@ -566,11 +566,18 @@ async function continueAfterLogin(user) {
   }
 
   // Fanamarinana ny kaonty mpikambana tsotra
-  if (profile.approval_status === 'pending') {
-    throw new Error(
-      'Votre compte est en attente de validation par l administrateur.'
-    );
-  }
+if (profile.approval_status === 'pending') {
+    await supabase.auth.signOut();
+    showLogin();
+
+    const notice = $('approvalNotice');
+    notice.textContent =
+      "⏳ Efa voamarina ny email-nao. Miandry ny fanekena avy amin'ny Administrateur ny kaontinao.";
+    notice.classList.remove('hidden');
+
+    setStatus('Miandry ny faneken’ny Administrateur.');
+    return;
+}
 
   if (profile.approval_status === 'rejected') {
     throw new Error(
