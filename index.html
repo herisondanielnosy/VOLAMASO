@@ -276,6 +276,11 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   style="width:100%;padding:12px;margin-top:10px;background:#168b55;color:white;border:0;border-radius:8px">
   🔇 ATSaharo ny feo
 </button>
+ <div style="width:100%;height:8px;background:#dce7e3;border-radius:20px;margin-top:15px;overflow:hidden">
+  <div id="slideProgress"
+    style="width:16.66%;height:100%;background:#25c58a;border-radius:20px;transition:width 0.4s ease">
+  </div>
+ </div>
   <p id="slideCounter"
     style="text-align:center;color:white;margin-bottom:0">
     Slide 1 / 6
@@ -287,6 +292,7 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
      style="padding:14px;margin:14px 0;background:#fff3cd;color:#856404;border:1px solid #ffe08a;border-radius:10px;font-weight:bold;text-align:center">
   ⏳ Miandry ny fanekena avy amin'ny Administrateur ny kaontinao.
  </div>
+ 
 <h2>Connexion</h2>
 <div class="field"><label for="loginEmail">Adresse email</label><input id="loginEmail" type="email" autocomplete="username" placeholder="Adresse email"></div>
 <div class="field"><label for="loginPassword">Mot de passe</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"></div>
@@ -1610,6 +1616,8 @@ const slideIcon = slideIcons[currentVolamasoSlide] || '🌟';
 
   document.getElementById('slideCounter').textContent =
     `Slide ${currentVolamasoSlide + 1} / ${volamasoSlides.length}`;
+ document.getElementById('slideProgress').style.width =
+  `${((currentVolamasoSlide + 1) / volamasoSlides.length) * 100}%`;
   speakVolamasoSlide();
   document.getElementById('previousSlideBtn').disabled =
     currentVolamasoSlide === 0;
