@@ -1601,8 +1601,12 @@ let currentVolamasoSlide = 0;
 function showVolamasoSlide() {
   const slide = volamasoSlides[currentVolamasoSlide];
 
+const slideIcons = ['💼', '🎯', '👥', '💰', '🌱', '🗂️'];
+const slideIcon = slideIcons[currentVolamasoSlide] || '🌟';
+
   document.getElementById('presentationSlide').innerHTML =
-    `<h3>${slide.title}</h3>${slide.body}`;
+`<div style="text-align:center;font-size:48px;margin-bottom:12px">${slideIcon}</div>
+ <h3>${slide.title}</h3>${slide.body}`;
 
   document.getElementById('slideCounter').textContent =
     `Slide ${currentVolamasoSlide + 1} / ${volamasoSlides.length}`;
