@@ -131,6 +131,23 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 <div class="field"><label for="loginEmail">Adresse email</label><input id="loginEmail" type="email" autocomplete="username" placeholder="Adresse email"></div>
 <div class="field"><label for="loginPassword">Mot de passe</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"></div>
 <button class="full" id="loginBtn">Se connecter</button>
+ <button type="button" id="forgotPasswordBtn"
+  style="width:100%;margin-top:10px;background:transparent;color:#167b65;border:1px solid #167b65">
+  Mot de passe oublié ?
+</button>
+
+<div id="forgotPasswordArea" class="hidden"
+  style="margin-top:12px;padding:14px;border:1px solid #ddd;border-radius:10px">
+  <p>Entrez votre adresse email pour recevoir le lien de réinitialisation.</p>
+  <div class="field">
+    <input id="recoveryEmail" type="email"
+      placeholder="Votre adresse email">
+  </div>
+  <button type="button" id="sendRecoveryBtn" class="full add">
+    Envoyer le lien
+  </button>
+  <p id="recoveryMessage" class="message"></p>
+</div>
 <hr><h2>Créer un compte</h2>
 <div class="field"><label for="fullName">Nom complet</label><input id="fullName" placeholder="Nom complet" autocomplete="name"></div>
 <div class="field"><label for="signupEmail">Adresse email</label><input id="signupEmail" type="email" placeholder="Adresse email" autocomplete="email"></div>
