@@ -1532,7 +1532,7 @@ function showVolamasoSlide() {
 
   document.getElementById('slideCounter').textContent =
     `Slide ${currentVolamasoSlide + 1} / ${volamasoSlides.length}`;
-
+  speakVolamasoSlide();
   document.getElementById('previousSlideBtn').disabled =
     currentVolamasoSlide === 0;
 
