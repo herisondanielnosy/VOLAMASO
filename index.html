@@ -68,6 +68,76 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 @media(max-width:700px){.cards{grid-template-columns:1fr 1fr}.cards .card:last-child{grid-column:1/-1}.grid2{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.filters input:first-child{grid-column:1/-1}.toolbar{align-items:flex-start;flex-direction:column}.head{align-items:flex-start}.balance h1{font-size:28px}}
 @media(max-width:380px){main{padding:14px 10px}.section{padding:14px}.balance h1{font-size:24px}.cards{gap:8px}.card{padding:12px 9px}.card h3{font-size:14px}}
 @media print{body{background:white}.no-print,header,.status,footer,#authSection,.filters,.tx-actions,.logout,#categorySection,#profileSection{display:none!important}main{max-width:none;padding:0}.section,.card,.balance{box-shadow:none;border:1px solid #ddd;break-inside:avoid}.balance{background:white;color:#111}.balance h1{color:#111}.balance small{color:#333}.cards{grid-template-columns:repeat(3,1fr)}.transaction{break-inside:avoid}}
+
+/* VOLAMASO PRESENTATION DESIGN */
+#volamasoPresentation {
+  background: linear-gradient(135deg, #102747, #167b65) !important;
+  padding: 20px !important;
+  border-radius: 18px !important;
+  box-shadow: 0 8px 25px rgba(0,0,0,0.18);
+  overflow: hidden;
+}
+
+#volamasoPresentation > h2 {
+  color: white !important;
+  font-size: 23px;
+  letter-spacing: 1px;
+  margin-bottom: 18px;
+}
+
+#presentationSlide {
+  min-height: 260px !important;
+  padding: 24px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(145deg, #ffffff, #eef7f3) !important;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.12);
+  animation: volamasoSlideAppear 0.45s ease;
+}
+
+#presentationSlide h3 {
+  color: #12634d;
+  font-size: 21px;
+  text-align: center;
+  margin: 5px 0 20px;
+}
+
+#presentationSlide p {
+  color: #263b36;
+  font-size: 16px;
+  line-height: 1.8;
+  margin: 12px 0;
+}
+
+#volamasoPresentation button {
+  border: none;
+  border-radius: 10px;
+  font-weight: bold;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#volamasoPresentation button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#slideCounter {
+  font-weight: bold;
+  letter-spacing: 1px;
+  font-size: 13px;
+}
+
+@keyframes volamasoSlideAppear {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+ 
 </style>
 </head>
 <body>
