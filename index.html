@@ -1474,7 +1474,54 @@ const volamasoSlides = [
     `
   }
 ];
+let volamasoSoundEnabled = true;
 
+function stopVolamasoSpeech() {
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+function speakVolamasoSlide() {
+  stopVolamasoSpeech();
+
+  if (!volamasoSoundEnabled) return;
+
+  if (!('speechSynthesis' in window)) {
+    console.log('Tsy manohana famakiana feo ity navigateur ity.');
+    return;
+  }
+
+  const slide = volamasoSlides[currentVolamasoSlide];
+
+  const temporaryElement = document.createElement('div');
+  temporaryElement.innerHTML = slide.title + ' ' + slide.body;
+
+  const textToRead = temporaryElement.innerText;
+
+  const speech = new SpeechSynthesisUtterance(textToRead);
+  speech.lang = 'mg-MG';
+  speech.rate = 0.85;
+  speech.pitch = 1;
+
+  window.speechSynthesis.speak(speech);
+}
+
+document.getElementById('toggleSlideSoundBtn')
+  .addEventListener('click', () => {
+
+    volamasoSoundEnabled = !volamasoSoundEnabled;
+
+    const button = document.getElementById('toggleSlideSoundBtn');
+
+    if (volamasoSoundEnabled) {
+      button.textContent = '🔊 ATSANGANA NY FEO';
+      speakVolamasoSlide();
+    } else {
+      button.textContent = '🔇 ATSaharo ny feo';
+      stopVolamasoSpeech();
+    }
+  });
 let currentVolamasoSlide = 0;
 
 function showVolamasoSlide() {
