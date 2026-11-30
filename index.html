@@ -1497,7 +1497,10 @@ function speakVolamasoSlide() {
   const temporaryElement = document.createElement('div');
   temporaryElement.innerHTML = slide.title + ' ' + slide.body;
 
-  const textToRead = temporaryElement.innerText;
+const textToRead = temporaryElement.innerText
+  .replace(/\s+/g, ' ')
+  .toLowerCase()
+  .trim();
 
   const speech = new SpeechSynthesisUtterance(textToRead);
   speech.lang = 'mg-MG';
