@@ -419,6 +419,65 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     <p class="empty">Chargement des membres...</p>
   </div>
   </section>
+ 
+<section class="section no-print" id="documentVaultSection">
+  <h2>📁 Boatin-drakitra Nomerika</h2>
+  <p class="smallnote">
+    Toerana manokana hitahirizana sy handaminana ny antontan-taratasinao.
+  </p>
+
+  <div class="field">
+    <label for="documentCategory">Sokajy</label>
+    <select id="documentCategory">
+      <option value="Faktiora">Faktiora</option>
+      <option value="Rosia">Rosia</option>
+      <option value="Taratasy ara-bola">Taratasy ara-bola</option>
+      <option value="Fifanarahana">Fifanarahana</option>
+      <option value="Hafa">Hafa</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="documentFile">Safidio ny rakitra</label>
+    <input
+      id="documentFile"
+      type="file"
+      accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"
+    >
+  </div>
+
+  <button class="full add" type="button" id="uploadDocumentBtn">
+    Hampiditra rakitra
+  </button>
+
+  <p id="documentMessage" class="message"></p>
+
+  <div class="field">
+    <label for="documentSearch">Hitady rakitra</label>
+    <input
+      id="documentSearch"
+      type="search"
+      placeholder="Anaran'ny rakitra..."
+    >
+  </div>
+
+  <div class="field">
+    <label for="documentFilter">Sivana araka ny sokajy</label>
+    <select id="documentFilter">
+      <option value="all">Sokajy rehetra</option>
+      <option value="Faktiora">Faktiora</option>
+      <option value="Rosia">Rosia</option>
+      <option value="Taratasy ara-bola">Taratasy ara-bola</option>
+      <option value="Fifanarahana">Fifanarahana</option>
+      <option value="Hafa">Hafa</option>
+    </select>
+  </div>
+
+  <div id="documentList">
+    <p class="empty">Tsy mbola misy rakitra.</p>
+  </div>
+</section>
+ 
 <section class="section no-print" id="profileSection"><h2>Mon compte</h2><p class="profileline" id="profile"></p><button class="logout full" id="logoutBtn" style="margin-top:14px">Déconnexion</button></section>
 </div>
 </main>
