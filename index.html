@@ -981,7 +981,7 @@ async function showDashboard(user) {
 
     await loadCategories();
     await loadTransactions();
-
+    await loadDocuments();
     if (isAdmin) {
       try {
         await loadAdminMembers();
