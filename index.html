@@ -1637,7 +1637,13 @@ function showVolamasoSlide() {
         style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
     `;
   }
-
+  else if (currentVolamasoSlide === 4) {
+    slideImage = `
+      <img src="./file_00000000ae2882089ec07aa4235ef3c7.png"
+        alt="VOLAMASO - Rafitra Semi-Admin"
+        style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
+    `;
+  }
   document.getElementById('presentationSlide').innerHTML =
     `<div style="text-align:center;font-size:48px;margin-bottom:12px">${slideIcon}</div>
     ${slideImage}
