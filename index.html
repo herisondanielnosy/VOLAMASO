@@ -1605,41 +1605,48 @@ document.getElementById('toggleSlideSoundBtn')
 let currentVolamasoSlide = 0;
 
 function showVolamasoSlide() {
+
+function showVolamasoSlide() {
   const slide = volamasoSlides[currentVolamasoSlide];
 
-const slideIcons = ['💼', '🎯', '👥', '💰', '🌱', '🗂️'];
-const slideIcon = slideIcons[currentVolamasoSlide] || '🌟';
+  const slideIcons = ['💼', '🎯', '👥', '💰', '🌱', '🗂️'];
+  const slideIcon = slideIcons[currentVolamasoSlide] || '🌟';
 
+  let slideImage = '';
 
-document.getElementById('presentationSlide').innerHTML =
-`<div style="text-align:center;font-size:48px;margin-bottom:12px">${slideIcon}</div>
+  if (currentVolamasoSlide === 0) {
+    slideImage = `
+      <img src="./file_00000000166c8211b67d53ffc16be474.png"
+        alt="VOLAMASO - Fampahafantarana"
+        style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
+    `;
+  } else if (currentVolamasoSlide === 1) {
+    slideImage = `
+      <img src="./file_0000000060d48211b2984c97d9c61e7e.png"
+        alt="VOLAMASO - Tanjona sy tombontsoa"
+        style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
+    `;
+  } else if (currentVolamasoSlide === 2) {
+    slideImage = `
+      <img src="./file_0000000078f082089362daa8af6938d7.png"
+        alt="VOLAMASO - Andraikitra sy anjara"
+        style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
+    `;
+  }
 
-${currentVolamasoSlide === 0 ? `
-<img src="./file_00000000166c8211b67d53ffc16be474.png"
-      alt="VOLAMASO - Fampahafantarana"
-      style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
-${currentVolamasoSlide === 0 ? `
-<img src="./file_00000000166c8211b67d53ffc16be474.png"
-      alt="VOLAMASO - Fampahafantarana"
-      style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
- ` : currentVolamasoSlide === 1 ? `
-<img src="./file_0000000060d48211b2984c97d9c61e7e.png"
-      alt="VOLAMASO - Tanjona sy tombontsoa"
-      style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
- ` : currentVolamasoSlide === 2 ? `
-<img src="./file_0000000078f082089362daa8af6938d7.png"
-      alt="VOLAMASO - Andraikitra sy anjara"
-      style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
- ` : ''}
-
- <h3>${slide.title}</h3>${slide.body}`;
- 
+  document.getElementById('presentationSlide').innerHTML =
+    `<div style="text-align:center;font-size:48px;margin-bottom:12px">${slideIcon}</div>
+    ${slideImage}
+    <h3>${slide.title}</h3>${slide.body}`;
 
   document.getElementById('slideCounter').textContent =
     `Slide ${currentVolamasoSlide + 1} / ${volamasoSlides.length}`;
- document.getElementById('slideProgress').style.width =
-  `${((currentVolamasoSlide + 1) / volamasoSlides.length) * 100}%`;
+
+  document.getElementById('slideProgress').style.width =
+    `${((currentVolamasoSlide + 1) / volamasoSlides.length) * 100}%`;
+
   speakVolamasoSlide();
+
   document.getElementById('previousSlideBtn').disabled =
     currentVolamasoSlide === 0;
 
@@ -1662,6 +1669,7 @@ document.getElementById('nextSlideBtn').addEventListener('click', () => {
 });
 
 showVolamasoSlide();
+ 
 </script>
  
 <section class="section no-print" id="socialSection"
