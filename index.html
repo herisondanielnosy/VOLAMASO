@@ -1645,6 +1645,13 @@ function showVolamasoSlide() {
         style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
     `;
   }
+   else if (currentVolamasoSlide === 5) {
+    slideImage = `
+      <img src="https://herisondanielnosy.github.io/VOLAMASO/file_0000000044448211b9b4f6a5031f39d5.png"
+        alt="VOLAMASO - Boatin-drakitra nomerika"
+        style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:15px">
+    `;
+   }
   document.getElementById('presentationSlide').innerHTML =
     `<div style="text-align:center;font-size:48px;margin-bottom:12px">${slideIcon}</div>
     ${slideImage}
