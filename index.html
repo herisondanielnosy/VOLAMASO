@@ -1513,6 +1513,218 @@ $('csvBtn').addEventListener('click',() => {
 });
 $('pdfBtn').addEventListener('click',() => window.print());
 
+// ======================================
+// VOLAMASO - BOATIN-DRAKITRA NOMERIKA
+// ======================================
+
+const DOCUMENT_BUCKET = 'volamaso-documents';
+
+const DOCUMENT_CATEGORIES = [
+  'Faktiora',
+  'Rosia',
+  'Taratasy ara-bola',
+  'Fifanarahana',
+  'Hafa'
+];
+
+let volamasoDocuments = [];
+
+async function loadDocuments() {
+  if (!currentUser) return;
+
+  const list = $('documentList');
+  list.textContent = 'Eo am-pakana ny rakitra...';
+
+  try {
+    const documents = [];
+
+    for (const category of DOCUMENT_CATEGORIES) {
+      const folder = `${currentUser.id}/${category}`;
+
+      const { data, error } = await supabase.storage
+        .from(DOCUMENT_BUCKET)
+        .list(folder, {
+          limit: 100,
+          sortBy: { column: 'created_at', order: 'desc' }
+        });
+
+      if (error) throw error;
+
+      (data || []).forEach(file => {
+        if (file.name && file.id) {
+          documents.push({
+            name: file.name,
+            category,
+            path: `${folder}/${file.name}`,
+            created_at: file.created_at
+          });
+        }
+      });
+    }
+
+    volamasoDocuments = documents;
+    renderDocuments();
+
+  } catch (error) {
+    list.textContent = 'Tsy afaka naka ny rakitra: ' + error.message;
+  }
+}
+
+function renderDocuments() {
+  const list = $('documentList');
+  const query = $('documentSearch').value.trim().toLowerCase();
+  const category = $('documentFilter').value;
+
+  const filtered = volamasoDocuments.filter(file =>
+    file.name.toLowerCase().includes(query) &&
+    (category === 'all' || file.category === category)
+  );
+
+  list.replaceChildren();
+
+  if (!filtered.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty';
+    empty.textContent = 'Tsy mbola misy rakitra mifanaraka amin izany.';
+    list.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach(file => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.marginBottom = '12px';
+
+    const title = document.createElement('strong');
+    title.textContent = file.name;
+
+    const info = document.createElement('p');
+    info.className = 'smallnote';
+    info.textContent = file.category + ' • ' +
+      (file.created_at
+        ? new Date(file.created_at).toLocaleDateString('fr-FR')
+        : 'Daty tsy fantatra');
+
+    const actions = document.createElement('div');
+    actions.className = 'btnrow';
+
+    const downloadBtn = document.createElement('button');
+    downloadBtn.type = 'button';
+    downloadBtn.textContent = 'Misintona';
+    downloadBtn.addEventListener('click', () => downloadDocument(file));
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'danger';
+    deleteBtn.textContent = 'Mamafa';
+    deleteBtn.addEventListener('click', () => deleteDocument(file));
+
+    actions.append(downloadBtn, deleteBtn);
+    card.append(title, info, actions);
+    list.appendChild(card);
+  });
+}
+
+async function uploadDocument() {
+  if (!currentUser) return;
+
+  const input = $('documentFile');
+  const file = input.files[0];
+  const category = $('documentCategory').value;
+
+  if (!file) {
+    return setMessage('documentMessage', 'Misafidiana rakitra aloha.', true);
+  }
+
+  const allowedExtensions = [
+    'pdf', 'png', 'jpg', 'jpeg',
+    'doc', 'docx', 'xls', 'xlsx'
+  ];
+
+  const extension = file.name.split('.').pop().toLowerCase();
+
+  if (!allowedExtensions.includes(extension)) {
+    return setMessage('documentMessage', 'Karazana rakitra tsy ekena.', true);
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    return setMessage('documentMessage', '10 MB fara-fahabetsany ny haben'ny rakitra.', true);
+  }
+
+  const safeName = file.name
+    .replace(/[^a-zA-Z0-9._-]/g, '_');
+
+  const filePath =
+    `${currentUser.id}/${category}/${Date.now()}_${safeName}`;
+
+  const button = $('uploadDocumentBtn');
+  button.disabled = true;
+
+  try {
+    const { error } = await supabase.storage
+      .from(DOCUMENT_BUCKET)
+      .upload(filePath, file, {
+        upsert: false,
+        contentType: file.type || 'application/octet-stream'
+      });
+
+    if (error) throw error;
+
+    input.value = '';
+    setMessage('documentMessage', 'Voatahiry soa aman-tsara ny rakitra.');
+
+    await loadDocuments();
+
+  } catch (error) {
+    setMessage('documentMessage', 'Tsy tafiditra ny rakitra: ' + error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function downloadDocument(file) {
+  try {
+    const { data, error } = await supabase.storage
+      .from(DOCUMENT_BUCKET)
+      .download(file.path);
+
+    if (error) throw error;
+
+    const url = URL.createObjectURL(data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    link.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  } catch (error) {
+    setMessage('documentMessage', 'Tsy afaka nisintona: ' + error.message, true);
+  }
+}
+
+async function deleteDocument(file) {
+  if (!confirm('Tena hofafana ve ity rakitra ity?')) return;
+
+  try {
+    const { error } = await supabase.storage
+      .from(DOCUMENT_BUCKET)
+      .remove([file.path]);
+
+    if (error) throw error;
+
+    setMessage('documentMessage', 'Voafafa soa aman-tsara ny rakitra.');
+    await loadDocuments();
+
+  } catch (error) {
+    setMessage('documentMessage', 'Tsy afaka namafa: ' + error.message, true);
+  }
+}
+
+$('uploadDocumentBtn').addEventListener('click', uploadDocument);
+$('documentSearch').addEventListener('input', renderDocuments);
+$('documentFilter').addEventListener('change', renderDocuments);
+ 
 async function initializeApp() {
   let isPasswordRecovery = false;
 
