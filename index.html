@@ -1576,7 +1576,8 @@ function speakVolamasoSlide() {
 const textToRead = temporaryElement.innerText
   .replace(/\s+/g, ' ')
   .toLowerCase()
-  .replace(/\bny\b/g, 'ni')
+    .replace(/\bny\b/g, 'ni')
+  .replace(/\btsy\b/g, 'tsi')
   .trim();
 
   const speech = new SpeechSynthesisUtterance(textToRead);
