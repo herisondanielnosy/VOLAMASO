@@ -693,6 +693,41 @@ observer.observe(document.body, {
 })();
 </script>
   
+<script>
+window.addEventListener('error', function(event) {
+  const status = document.getElementById('status');
+
+  const message = 'ERREUR JAVASCRIPT : ' +
+    (event.message || 'Hadisoana tsy fantatra') +
+    (event.lineno ? ' | Ligne : ' + event.lineno : '');
+
+  console.error(message);
+
+  if (status) {
+    status.textContent = message;
+    status.style.color = 'red';
+    status.style.fontWeight = 'bold';
+    status.style.whiteSpace = 'pre-wrap';
+  }
+});
+
+window.addEventListener('unhandledrejection', function(event) {
+  const status = document.getElementById('status');
+
+  const message = 'ERREUR PROMISE : ' +
+    (event.reason?.message || String(event.reason));
+
+  console.error(message);
+
+  if (status) {
+    status.textContent = message;
+    status.style.color = 'red';
+    status.style.fontWeight = 'bold';
+    status.style.whiteSpace = 'pre-wrap';
+  }
+});
+</script>
+ 
 <script type="module">
 import { supabase } from './supabase.js';
 console.log('VOLAMASO MODULE DEMARRE');
