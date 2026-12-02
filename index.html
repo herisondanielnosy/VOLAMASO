@@ -1062,7 +1062,21 @@ async function loadPublicMembers() {
   if (error) throw error;
 
   const members = data || [];
+  const total = members.length;
+  const admins = members.filter(
+    member => member.role === 'admin'
+  ).length;
+  const semiAdmins = members.filter(
+    member => member.role === 'semi_admin'
+  ).length;
+  const simpleMembers = members.filter(
+    member => member.role === 'user'
+  ).length;
 
+  $('statTotalMembers').textContent = total;
+  $('statAdmins').textContent = admins;
+  $('statSemiAdmins').textContent = semiAdmins + ' / 20';
+  $('statSimpleMembers').textContent = simpleMembers;
   container.innerHTML = '';
 
   if (members.length === 0) {
