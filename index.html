@@ -1338,6 +1338,68 @@ async function loadPublicMembers() {
     container.appendChild(card);
   });
   }
+ async function loadPcgAdminGrants() {
+  const container = $('pcgGrantedMembers');
+
+  container.textContent = 'Eo am-pakana ny lisitra...';
+
+  const { data, error } = await supabase.rpc(
+    'admin_list_pcg_grants'
+  );
+
+  if (error) throw error;
+
+  container.innerHTML = '';
+
+  if (!data || data.length === 0) {
+    container.textContent = 'Mbola tsy misy mpikambana nahazo alalana.';
+    return;
+  }
+
+  data.forEach(member => {
+    const card = document.createElement('div');
+    card.className = 'category-row';
+
+    const details = document.createElement('div');
+
+    const name = document.createElement('strong');
+    name.textContent = member.full_name || 'Membre';
+
+    const date = document.createElement('p');
+    date.textContent = 'Nahazo alalana tamin’ny: ' +
+      new Date(member.granted_at).toLocaleString();
+
+    const revokeButton = document.createElement('button');
+    revokeButton.type = 'button';
+    revokeButton.textContent = '🚫 Esory ny alalana';
+
+    revokeButton.addEventListener('click', async () => {
+      if (!confirm('Hanaisotra ny fahazoan-dalana PCG an’ity mpikambana ity ve ianao?')) {
+        return;
+      }
+
+      revokeButton.disabled = true;
+
+      try {
+        const { error } = await supabase.rpc(
+          'admin_revoke_pcg_access',
+          { p_user_id: member.user_id }
+        );
+
+        if (error) throw error;
+
+        await loadPcgAdminGrants();
+      } catch (error) {
+        alert('Erreur : ' + error.message);
+        revokeButton.disabled = false;
+      }
+    });
+
+    details.append(name, date);
+    card.append(details, revokeButton);
+    container.appendChild(card);
+  });
+ }
  async function loadPcgAccess(user, isAdmin) {
   const memberPanel = $('pcgMemberAccess');
   const adminPanel = $('pcgAdminPanel');
@@ -1352,6 +1414,7 @@ async function loadPublicMembers() {
 
   if (isAdmin) {
     await loadPcgAdminRequests();
+    await loadPcgAdminGrants();
     return;
   }
 
