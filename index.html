@@ -472,6 +472,103 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   </div>
   </section>
  
+<section class="section no-print" id="pcgSection">
+  <h2>📚 Plan Comptable Général 2005</h2>
+
+  <p class="smallnote">
+    Rafitra ofisialy PCG Madagascar 2005.
+    Ny Administrateur irery no manome na manaisotra
+    ny fahazoan-dalana hijery sy hampiasa azy.
+  </p>
+
+  <!-- TOERAN'NY FANGATAHANA HO AN'NY MPikambana -->
+  <div id="pcgMemberAccess">
+    <h3>🔐 Fahazoan-dalana PCG</h3>
+
+    <p id="pcgAccessStatus" class="smallnote">
+      Fanamarinana ny fahazoan-dalana...
+    </p>
+
+    <div id="pcgRequestForm">
+      <label for="pcgRequestMessage">
+        Hafatra ho an'ny Administrateur (tsy voatery)
+      </label>
+
+      <textarea
+        id="pcgRequestMessage"
+        rows="3"
+        placeholder="Antony angatahana ny fahazoan-dalana..."
+      ></textarea>
+
+      <button type="button" id="pcgRequestBtn">
+        📩 Mangataka fahazoan-dalana
+      </button>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- TOERAN'NY ADMINISTRATEUR -->
+  <div id="pcgAdminPanel" hidden>
+    <h3>⚙️ Fitantanana ny fahazoan-dalana</h3>
+
+    <p class="smallnote">
+      Eto no handinihana ny fangatahana sy hitantanana
+      ireo mpikambana nahazo alalana.
+    </p>
+
+    <button type="button" id="pcgRefreshRequestsBtn">
+      🔄 Havaozy ny fangatahana
+    </button>
+
+    <div id="pcgAdminRequests">
+      <p class="empty">
+        Mbola tsy nampidirina ny lisitry ny fangatahana.
+      </p>
+    </div>
+
+    <h3>👥 Mpikambana nahazo alalana</h3>
+
+    <div id="pcgGrantedMembers">
+      <p class="empty">
+        Mbola tsy nampidirina ny lisitry ny mpikambana.
+      </p>
+    </div>
+  </div>
+
+  <hr>
+
+  <!-- TOERAN'NY KAONTY PCG -->
+  <div id="pcgAccountsPanel" hidden>
+    <h3>📖 Lisitry ny kaonty PCG 2005</h3>
+
+    <input
+      type="search"
+      id="pcgSearch"
+      placeholder="🔎 Mitady kaonty na laharana..."
+    >
+
+    <select id="pcgClassFilter">
+      <option value="">Kilasy rehetra</option>
+      <option value="1">Classe 1</option>
+      <option value="2">Classe 2</option>
+      <option value="3">Classe 3</option>
+      <option value="4">Classe 4</option>
+      <option value="5">Classe 5</option>
+      <option value="6">Classe 6</option>
+      <option value="7">Classe 7</option>
+    </select>
+
+    <div id="pcgAccountsList">
+      <p class="empty">
+        Miandry ny fahazoan-dalana sy ny kaonty PCG...
+      </p>
+    </div>
+  </div>
+
+  <div id="pcgMessage" class="smallnote" aria-live="polite"></div>
+</section>
+ 
 <section class="section no-print" id="documentVaultSection">
   <h2>📁 Boatin-drakitra Nomerika</h2>
   <p class="smallnote">
