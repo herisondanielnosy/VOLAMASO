@@ -1547,25 +1547,7 @@ function renderTransactions() {
   const query = $('searchInput').value.trim().toLowerCase();
   const type = $('filterType').value;
   const category = $('filterCategory').value;
-
-  if (stats) {
-    stats.replaceChildren();
-
-    const total = document.createElement('p');
-    total.innerHTML = '<strong>Totalin’ny rakitra: ' +
-      volamasoDocuments.length + '</strong>';
-    stats.appendChild(total);
-
-    DOCUMENT_CATEGORIES.forEach(categoryName => {
-      const count = volamasoDocuments.filter(
-        file => file.category === categoryName
-      ).length;
-
-      const line = document.createElement('p');
-      line.textContent = categoryName + ' : ' + count;
-      stats.appendChild(line);
-    });
-  }
+ 
   const month = $('filterDate').value;
 
   const filtered = allTransactions.filter(t =>
