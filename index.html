@@ -1236,7 +1236,81 @@ async function loadPublicMembers() {
     container.appendChild(row);
   });
 }
- 
+ async function loadPcgAccess(user, isAdmin) {
+  const memberPanel = $('pcgMemberAccess');
+  const adminPanel = $('pcgAdminPanel');
+  const accountsPanel = $('pcgAccountsPanel');
+  const status = $('pcgAccessStatus');
+  const requestForm = $('pcgRequestForm');
+  const requestButton = $('pcgRequestBtn');
+
+  adminPanel.hidden = !isAdmin;
+  memberPanel.hidden = isAdmin;
+  accountsPanel.hidden = false;
+
+  if (isAdmin) {
+    return;
+  }
+
+  const { data: grant, error: grantError } = await supabase
+    .from('pcg_access_grants')
+    .select('id')
+    .eq('user_id', user.id)
+    .is('revoked_at', null)
+    .maybeSingle();
+
+  if (grantError) throw grantError;
+
+  if (grant) {
+    status.textContent = '✓ Nahazo alalana hampiasa ny PCG 2005 ianao.';
+    requestForm.hidden = true;
+    return;
+  }
+
+  const { data: request, error: requestError } = await supabase
+    .from('pcg_access_requests')
+    .select('id,status')
+    .eq('user_id', user.id)
+    .eq('status', 'pending')
+    .maybeSingle();
+
+  if (requestError) throw requestError;
+
+  if (request) {
+    status.textContent = '⏳ Miandry ny faneken’ny Administrateur ny fangatahanao.';
+    requestForm.hidden = true;
+  } else {
+    status.textContent = 'Tsy mbola manana alalana ianao. Afaka mangataka izany eto ambany.';
+    requestForm.hidden = false;
+  }
+
+  if (!requestButton.dataset.eventsReady) {
+    requestButton.dataset.eventsReady = 'true';
+
+    requestButton.addEventListener('click', async () => {
+      requestButton.disabled = true;
+
+      try {
+        const message = $('pcgRequestMessage').value.trim();
+
+        const { error } = await supabase.rpc(
+          'request_pcg_access',
+          { p_message: message || null }
+        );
+
+        if (error) throw error;
+
+        $('pcgRequestMessage').value = '';
+        await loadPcgAccess(user, false);
+
+      } catch (error) {
+        status.textContent = 'Erreur : ' + error.message;
+      } finally {
+        requestButton.disabled = false;
+      }
+    });
+  }
+ }
 async function showDashboard(user) {
   showDashboardShell(user);
   setStatus('Compte connecté. Chargement des données...');
@@ -1254,7 +1328,13 @@ async function showDashboard(user) {
       profile.role === 'admin' &&
       profile.approval_status === 'approved';
 
-    $('adminSection').classList.toggle('hidden', !isAdmin);
+    $('adminSection').classList.toggle('hidden', !isAdmin);try {
+  await loadPcgAccess(user, isAdmin);
+} catch (pcgError) {
+  console.error('Erreur PCG:', pcgError);
+  $('pcgAccessStatus').textContent =
+    'Erreur PCG : ' + pcgError.message;
+    }
     try {
       await loadPublicMembers();
     } catch (publicError) {
