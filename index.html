@@ -1433,7 +1433,17 @@ function renderPcgAccounts() {
       (!query || searchableText.includes(query));
   });
 
-  container.innerHTML = '';
+  
+   container.innerHTML = '';
+
+  if (!selectedClass) {
+    const message = document.createElement('p');
+    message.className = 'empty';
+    message.textContent =
+      'Safidio ny Classe 1 hatramin’ny Classe 7 mba hahitana ny kaonty.';
+    container.appendChild(message);
+    return;
+  }
 
   const count = document.createElement('p');
   count.className = 'smallnote';
