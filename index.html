@@ -1523,10 +1523,21 @@ async function loadPcgAccounts() {
       renderPcgAccounts
     );
 
-    $('pcgClassFilter').addEventListener(
-      'change',
-      renderPcgAccounts
-    );
+        document.querySelectorAll('[data-pcg-class]').forEach(button => {
+      button.addEventListener('click', () => {
+        $('pcgClassFilter').value = button.dataset.pcgClass;
+
+        document.querySelectorAll('[data-pcg-class]').forEach(item => {
+          item.classList.remove('add');
+          item.classList.add('soft');
+        });
+
+        button.classList.remove('soft');
+        button.classList.add('add');
+
+        renderPcgAccounts();
+      });
+    });
   }
 
   renderPcgAccounts();
