@@ -1953,10 +1953,13 @@ async function uploadDocument() {
     return setMessage('documentMessage', 'Misafidiana rakitra aloha.', true);
   }
 
-  const allowedExtensions = [
-    'pdf', 'png', 'jpg', 'jpeg',
-    'doc', 'docx', 'xls', 'xlsx'
-  ];
+const allowedExtensions = [
+  'pdf',
+  'png', 'jpg', 'jpeg', 'gif', 'webp',
+  'mp4', 'webm', 'mov', 'm4v',
+  'doc', 'docx',
+  'xls', 'xlsx'
+];
 
   const extension = file.name.split('.').pop().toLowerCase();
 
