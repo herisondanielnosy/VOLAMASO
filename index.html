@@ -1917,7 +1917,26 @@ function renderDocuments() {
   const list = $('documentList');
   const query = $('documentSearch').value.trim().toLowerCase();
   const category = $('documentFilter').value;
+  const stats = $('documentStatsContent');
 
+  if (stats) {
+    stats.replaceChildren();
+
+    const total = document.createElement('p');
+    total.textContent = 'Totalin’ny rakitra: ' + volamasoDocuments.length;
+    total.style.fontWeight = 'bold';
+    stats.appendChild(total);
+
+    DOCUMENT_CATEGORIES.forEach(categoryName => {
+      const count = volamasoDocuments.filter(
+        file => file.category === categoryName
+      ).length;
+
+      const line = document.createElement('p');
+      line.textContent = categoryName + ' : ' + count;
+      stats.appendChild(line);
+    });
+  }
   const filtered = volamasoDocuments.filter(file =>
     file.name.toLowerCase().includes(query) &&
     (category === 'all' || file.category === category)
