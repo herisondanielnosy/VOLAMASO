@@ -1522,12 +1522,14 @@ async function loadPcgAccounts() {
 
   adminPanel.hidden = !isAdmin;
   memberPanel.hidden = isAdmin;
-  accountsPanel.hidden = false;
+  accountsPanel.hidden = true;
 
   if (isAdmin) {
-    await loadPcgAdminRequests();
-    await loadPcgAdminGrants();
-    return;
+  await loadPcgAdminRequests();
+  await loadPcgAdminGrants();
+  await loadPcgAccounts();
+  accountsPanel.hidden = false;
+  return;
   }
 
   const { data: grant, error: grantError } = await supabase
@@ -1539,11 +1541,13 @@ async function loadPcgAccounts() {
 
   if (grantError) throw grantError;
 
-  if (grant) {
-    status.textContent = '✓ Nahazo alalana hampiasa ny PCG 2005 ianao.';
-    requestForm.hidden = true;
-    return;
-  }
+if (grant) {
+  status.textContent = '✓ Nahazo alalana hampiasa ny PCG 2005 ianao.';
+  requestForm.hidden = true;
+  await loadPcgAccounts();
+  accountsPanel.hidden = false;
+  return;
+}
 
   const { data: request, error: requestError } = await supabase
     .from('pcg_access_requests')
