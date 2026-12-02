@@ -1400,6 +1400,118 @@ async function loadPublicMembers() {
     container.appendChild(card);
   });
  }
+ 
+function renderPcgAccounts() {
+  const container = $('pcgAccountsList');
+  const accounts = container.pcgData || [];
+
+  const query = $('pcgSearch').value.trim().toLowerCase();
+  const selectedClass = $('pcgClassFilter').value;
+
+  const filtered = accounts.filter(account => {
+    const matchesClass =
+      !selectedClass ||
+      String(account.class_number) === selectedClass;
+
+    const searchableText = [
+      account.account_code,
+      account.account_name_fr,
+      account.account_name_mg
+    ].join(' ').toLowerCase();
+
+    return matchesClass &&
+      (!query || searchableText.includes(query));
+  });
+
+  container.innerHTML = '';
+
+  const count = document.createElement('p');
+  count.className = 'smallnote';
+  count.textContent =
+    filtered.length + ' / ' + accounts.length + ' compte(s)';
+  container.appendChild(count);
+
+  if (!filtered.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty';
+    empty.textContent = 'Tsy misy kaonty mifanaraka amin’ny fikarohana.';
+    container.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach(account => {
+    const row = document.createElement('div');
+    row.className = 'category-row';
+
+    const details = document.createElement('div');
+    details.style.minWidth = '0';
+
+    const title = document.createElement('strong');
+    title.textContent =
+      account.account_code + ' — ' + account.account_name_fr;
+
+    const translation = document.createElement('p');
+    translation.className = 'smallnote';
+    translation.textContent =
+      account.account_name_mg || 'Tsy mbola misy dikanteny malagasy';
+
+    const info = document.createElement('small');
+    info.textContent =
+      'Classe ' + account.class_number +
+      ' • Niveau ' + account.level_number +
+      (account.parent_code
+        ? ' • Parent : ' + account.parent_code
+        : '');
+
+    details.append(title, translation, info);
+
+    const tag = document.createElement('span');
+    tag.className = 'pill';
+    tag.textContent = 'Classe ' + account.class_number;
+
+    row.style.marginLeft =
+      Math.max(0, Number(account.level_number) - 1) * 12 + 'px';
+
+    row.append(details, tag);
+    container.appendChild(row);
+  });
+}
+
+async function loadPcgAccounts() {
+  const container = $('pcgAccountsList');
+
+  container.innerHTML =
+    '<p class="empty">Fakana ny kaonty PCG...</p>';
+
+  const { data, error } = await supabase
+    .from('pcg_accounts')
+    .select(
+      'account_code,account_name_fr,account_name_mg,class_number,parent_code,level_number,is_active'
+    )
+    .eq('is_active', true)
+    .order('account_code', { ascending: true });
+
+  if (error) throw error;
+
+  container.pcgData = data || [];
+
+  if (!container.dataset.eventsReady) {
+    container.dataset.eventsReady = 'true';
+
+    $('pcgSearch').addEventListener(
+      'input',
+      renderPcgAccounts
+    );
+
+    $('pcgClassFilter').addEventListener(
+      'change',
+      renderPcgAccounts
+    );
+  }
+
+  renderPcgAccounts();
+}
+ 
  async function loadPcgAccess(user, isAdmin) {
   const memberPanel = $('pcgMemberAccess');
   const adminPanel = $('pcgAdminPanel');
