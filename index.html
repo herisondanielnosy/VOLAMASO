@@ -2066,9 +2066,9 @@ const allowedExtensions = [
     return setMessage('documentMessage', 'Karazana rakitra tsy ekena.', true);
   }
 
-  if (file.size > 10 * 1024 * 1024) {
-    return setMessage('documentMessage', "10 MB fara-fahabetsany ny haben'ny rakitra.", true);
-  }
+if (file.size > 50 * 1024 * 1024) {
+  return setMessage('documentMessage', "50 MB fara-fahabetsany ny haben'ny rakitra.", true);
+}
 
   const safeName = file.name
     .replace(/[^a-zA-Z0-9._-]/g, '_');
