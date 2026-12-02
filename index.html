@@ -1056,88 +1056,208 @@ $('adminRefreshBtn').addEventListener('click', async () => {
   }
 });
   
-    container.addEventListener('click', async event => {
-      const button = event.target.closest('button[data-member-id]');
-      if (!button) return;
+    
+container.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-member-id]');
+  if (!button) return;
 
-      const userId = button.dataset.memberId;
-      const status = button.dataset.status;
+  const userId = button.dataset.memberId;
 
-      const question = status === 'approved'
-        ? 'Accepter ce membre ?'
-        : 'Refuser ce membre ?';
+  // Fanovana andraikitra
+  if (button.dataset.roleChange === 'true') {
+    const select = container.querySelector(
+      `select[data-role-select="${userId}"]`
+    );
 
-      if (!confirm(question)) return;
+    if (!select) return;
 
-      button.disabled = true;
+    const role = select.value;
 
-      try {
-        const { error } = await supabase.rpc('admin_set_member_status', {
+    const question = role === 'semi_admin'
+      ? 'Homena andraikitra Semi-Admin ve ity mpikambana ity ?'
+      : 'Haverina ho Membre simple ve ity mpikambana ity ?';
+
+    if (!confirm(question)) return;
+
+    button.disabled = true;
+
+    try {
+      const { error } = await supabase.rpc(
+        'admin_set_member_role',
+        {
           p_user_id: userId,
-          p_status: status
-        });
+          p_role: role
+        }
+      );
 
-        if (error) throw error;
+      if (error) throw error;
 
-        setMessage('adminMessage', 'Statut modifié avec succès.');
-        await loadAdminMembers();
-      } catch (error) {
-        setMessage('adminMessage', 'Erreur : ' + error.message, true);
-        button.disabled = false;
-      }
-    });
-  }
+      setMessage(
+        'adminMessage',
+        'Andraikitra novaina soa aman-tsara.'
+      );
 
-  container.innerHTML =
-    '<p class="empty">Chargement des membres...</p>';
+      await loadAdminMembers();
 
-  const { data, error } = await supabase.rpc('admin_list_members');
+    } catch (error) {
+      setMessage(
+        'adminMessage',
+        'Erreur : ' + error.message,
+        true
+      );
+      button.disabled = false;
+    }
 
-  if (error) throw error;
-
-  const members = data || [];
-
-  if (!members.length) {
-    container.innerHTML =
-      '<p class="empty">Aucun membre trouvé.</p>';
     return;
   }
 
-  const escapeHTML = value =>
-    String(value ?? '').replace(/[&<>"']/g, char => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    })[char]);
+  // Fanekena na fandavana mpikambana
+  const status = button.dataset.status;
+  if (!status) return;
 
-  container.innerHTML = members.map(member => {
-    const status =
-      member.approval_status === 'approved' ? 'Approuvé' :
-      member.approval_status === 'rejected' ? 'Refusé' :
-      'En attente';
+  const question = status === 'approved'
+    ? 'Accepter ce membre ?'
+    : 'Refuser ce membre ?';
 
-    const actions = member.role === 'admin'
-      ? '<p class="smallnote">Administrateur protégé</p>'
-      : `<div class="btnrow">
-          <button class="add" type="button"
+  if (!confirm(question)) return;
+
+  button.disabled = true;
+
+  try {
+    const { error } = await supabase.rpc(
+      'admin_set_member_status',
+      {
+        p_user_id: userId,
+        p_status: status
+      }
+    );
+
+    if (error) throw error;
+
+    setMessage(
+      'adminMessage',
+      'Statut modifié avec succès.'
+    );
+
+    await loadAdminMembers();
+
+  } catch (error) {
+    setMessage(
+      'adminMessage',
+      'Erreur : ' + error.message,
+      true
+    );
+    button.disabled = false;
+  }
+});
+
+container.innerHTML =
+  '<p class="empty">Chargement des membres...</p>';
+
+const { data, error } =
+  await supabase.rpc('admin_list_members');
+
+if (error) throw error;
+
+const members = data || [];
+
+if (!members.length) {
+  container.innerHTML =
+    '<p class="empty">Aucun membre trouvé.</p>';
+  return;
+}
+
+const escapeHTML = value =>
+  String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[char]);
+
+container.innerHTML = members.map(member => {
+  const status =
+    member.approval_status === 'approved' ? 'Approuvé' :
+    member.approval_status === 'rejected' ? 'Refusé' :
+    'En attente';
+
+  const roleLabel =
+    member.role === 'admin' ? 'Administrateur' :
+    member.role === 'semi_admin' ? 'Semi-Admin' :
+    'Membre simple';
+
+  let actions = '';
+
+  if (member.role === 'admin') {
+    actions =
+      '<p class="smallnote">Administrateur protégé</p>';
+
+  } else {
+    const statusButtons = `
+      <div class="btnrow">
+        <button class="add" type="button"
+          data-member-id="${escapeHTML(member.id)}"
+          data-status="approved">Accepter</button>
+
+        <button class="danger" type="button"
+          data-member-id="${escapeHTML(member.id)}"
+          data-status="rejected">Refuser</button>
+      </div>`;
+
+    let roleControls = '';
+
+    if (member.approval_status === 'approved') {
+      const currentRole =
+        member.role === 'semi_admin'
+          ? 'semi_admin'
+          : 'user';
+
+      roleControls = `
+        <div style="margin-top:12px">
+          <label>Andraikitra :</label>
+
+          <select
+            data-role-select="${escapeHTML(member.id)}"
+            style="width:100%;padding:10px;margin:6px 0">
+            <option value="user"
+              ${currentRole === 'user' ? 'selected' : ''}>
+              Membre simple
+            </option>
+
+            <option value="semi_admin"
+              ${currentRole === 'semi_admin' ? 'selected' : ''}>
+              Semi-Admin
+            </option>
+          </select>
+
+          <button class="soft" type="button"
             data-member-id="${escapeHTML(member.id)}"
-            data-status="approved">Accepter</button>
-          <button class="danger" type="button"
-            data-member-id="${escapeHTML(member.id)}"
-            data-status="rejected">Refuser</button>
+            data-role-change="true">
+            Modifier le rôle
+          </button>
         </div>`;
+    }
 
-    return `<div class="card" style="margin-bottom:12px">
+    actions = statusButtons + roleControls;
+  }
+
+  return `
+    <div class="card" style="margin-bottom:12px">
       <h3>${escapeHTML(member.full_name || 'Sans nom')}</h3>
+
       <p>Téléphone : ${escapeHTML(member.phone || '-')}</p>
+
       <p>WhatsApp : ${escapeHTML(member.whatsapp || '-')}</p>
-      <p>Rôle : ${escapeHTML(member.role || '-')}</p>
+
+      <p>Rôle : <strong>${roleLabel}</strong></p>
+
       <p>Statut : <strong>${status}</strong></p>
+
       ${actions}
     </div>`;
-  }).join('');
+}).join('');
+   
 }
   
 async function loadCategories() {
