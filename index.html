@@ -1297,7 +1297,21 @@ const { data, error } =
 if (error) throw error;
 
 const members = data || [];
+const approved = members.filter(
+  member => member.approval_status === 'approved'
+).length;
 
+const pending = members.filter(
+  member => member.approval_status === 'pending'
+).length;
+
+const rejected = members.filter(
+  member => member.approval_status === 'rejected'
+).length;
+
+$('statApproved').textContent = approved;
+$('statPending').textContent = pending;
+$('statRejected').textContent = rejected;
 if (!members.length) {
   container.innerHTML =
     '<p class="empty">Aucun membre trouvé.</p>';
