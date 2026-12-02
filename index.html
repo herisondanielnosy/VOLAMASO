@@ -1007,6 +1007,70 @@ function showDashboardShell(user) {
   $('date').value = localDate();
 }
 
+async function loadPublicMembers() {
+  const container = $('publicMembersList');
+  const refreshButton = $('publicMembersRefreshBtn');
+
+  if (!container.dataset.eventsReady) {
+    container.dataset.eventsReady = 'true';
+
+    refreshButton.addEventListener('click', async () => {
+      refreshButton.disabled = true;
+
+      try {
+        await loadPublicMembers();
+      } catch (error) {
+        container.textContent =
+          'Tsy afaka naka ny lisitra: ' + error.message;
+      } finally {
+        refreshButton.disabled = false;
+      }
+    });
+  }
+
+  container.textContent = 'Eo am-pakana ny lisitra...';
+
+  const { data, error } = await supabase.rpc(
+    'list_public_members'
+  );
+
+  if (error) throw error;
+
+  const members = data || [];
+
+  container.innerHTML = '';
+
+  if (members.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'empty';
+    empty.textContent = 'Tsy mbola misy mpikambana nekena.';
+    container.appendChild(empty);
+    return;
+  }
+
+  const roleLabels = {
+    admin: 'Administrateur',
+    semi_admin: 'Semi-Admin',
+    user: 'Membre simple'
+  };
+
+  members.forEach(member => {
+    const row = document.createElement('div');
+    row.className = 'category-row';
+
+    const name = document.createElement('strong');
+    name.textContent = member.full_name || 'Tsy misy anarana';
+
+    const role = document.createElement('span');
+    role.textContent =
+      roleLabels[member.role] || 'Membre simple';
+
+    row.appendChild(name);
+    row.appendChild(role);
+    container.appendChild(row);
+  });
+}
+ 
 async function showDashboard(user) {
   showDashboardShell(user);
   setStatus('Compte connecté. Chargement des données...');
