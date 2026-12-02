@@ -1236,6 +1236,108 @@ async function loadPublicMembers() {
     container.appendChild(row);
   });
 }
+ async function loadPcgAdminRequests() {
+  const container = $('pcgAdminRequests');
+  const refreshButton = $('pcgRefreshRequestsBtn');
+
+  if (!container.dataset.eventsReady) {
+    container.dataset.eventsReady = 'true';
+
+    refreshButton.addEventListener('click', async () => {
+      refreshButton.disabled = true;
+      try {
+        await loadPcgAdminRequests();
+      } catch (error) {
+        container.textContent = 'Erreur : ' + error.message;
+      } finally {
+        refreshButton.disabled = false;
+      }
+    });
+
+    container.addEventListener('click', async event => {
+      const button = event.target.closest('button[data-pcg-request]');
+      if (!button) return;
+
+      const requestId = button.dataset.pcgRequest;
+      const decision = button.dataset.decision;
+
+      const question = decision === 'approved'
+        ? 'Hanaiky ity fangatahana PCG ity ve ianao?'
+        : 'Handà ity fangatahana PCG ity ve ianao?';
+
+      if (!confirm(question)) return;
+
+      button.disabled = true;
+
+      try {
+        const { error } = await supabase.rpc(
+          'admin_review_pcg_request',
+          {
+            p_request_id: requestId,
+            p_status: decision
+          }
+        );
+
+        if (error) throw error;
+
+        await loadPcgAdminRequests();
+      } catch (error) {
+        alert('Erreur : ' + error.message);
+        button.disabled = false;
+      }
+    });
+  }
+
+  container.textContent = 'Eo am-pakana ny fangatahana...';
+
+  const { data, error } = await supabase.rpc(
+    'admin_list_pcg_requests'
+  );
+
+  if (error) throw error;
+
+  container.innerHTML = '';
+
+  if (!data || data.length === 0) {
+    container.textContent = 'Mbola tsy misy fangatahana PCG.';
+    return;
+  }
+
+  data.forEach(request => {
+    const card = document.createElement('div');
+    card.className = 'category-row';
+
+    const details = document.createElement('div');
+
+    const name = document.createElement('strong');
+    name.textContent = request.full_name || 'Membre';
+
+    const message = document.createElement('p');
+    message.textContent = request.message || 'Tsy nisy hafatra.';
+
+    const state = document.createElement('p');
+    state.textContent = 'Statut : ' + request.status;
+
+    details.append(name, message, state);
+    card.appendChild(details);
+
+    if (request.status === 'pending') {
+      ['approved', 'rejected'].forEach(decision => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.pcgRequest = request.request_id;
+        button.dataset.decision = decision;
+        button.textContent = decision === 'approved'
+          ? '✓ Accepter'
+          : '✕ Refuser';
+
+        card.appendChild(button);
+      });
+    }
+
+    container.appendChild(card);
+  });
+  }
  async function loadPcgAccess(user, isAdmin) {
   const memberPanel = $('pcgMemberAccess');
   const adminPanel = $('pcgAdminPanel');
@@ -1249,6 +1351,7 @@ async function loadPublicMembers() {
   accountsPanel.hidden = false;
 
   if (isAdmin) {
+    await loadPcgAdminRequests();
     return;
   }
 
