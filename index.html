@@ -1261,9 +1261,13 @@ async function loadPublicMembers() {
     container.appendChild(row);
   });
 }
- async function loadPcgAdminRequests() {
+
+async function loadPcgAdminRequests() {
   const container = $('pcgAdminRequests');
   const refreshButton = $('pcgRefreshRequestsBtn');
+  const pendingList = $('pcgPendingRequests');
+  const approvedList = $('pcgApprovedRequests');
+  const rejectedList = $('pcgRejectedRequests');
 
   if (!container.dataset.eventsReady) {
     container.dataset.eventsReady = 'true';
@@ -1272,11 +1276,23 @@ async function loadPublicMembers() {
       refreshButton.disabled = true;
       try {
         await loadPcgAdminRequests();
+        await loadPcgAdminGrants();
       } catch (error) {
-        container.textContent = 'Erreur : ' + error.message;
+        alert('Erreur : ' + error.message);
       } finally {
         refreshButton.disabled = false;
       }
+    });
+
+    [
+      ['pcgShowPendingBtn', pendingList],
+      ['pcgShowApprovedBtn', approvedList],
+      ['pcgShowRejectedBtn', rejectedList],
+      ['pcgShowGrantsBtn', $('pcgGrantedMembers')]
+    ].forEach(([buttonId, panel]) => {
+      $(buttonId).addEventListener('click', () => {
+        panel.hidden = !panel.hidden;
+      });
     });
 
     container.addEventListener('click', async event => {
@@ -1291,7 +1307,6 @@ async function loadPublicMembers() {
         : 'Handà ity fangatahana PCG ity ve ianao?';
 
       if (!confirm(question)) return;
-
       button.disabled = true;
 
       try {
@@ -1306,6 +1321,10 @@ async function loadPublicMembers() {
         if (error) throw error;
 
         await loadPcgAdminRequests();
+
+        if (decision === 'approved') {
+          await loadPcgAdminGrants();
+        }
       } catch (error) {
         alert('Erreur : ' + error.message);
         button.disabled = false;
@@ -1313,7 +1332,9 @@ async function loadPublicMembers() {
     });
   }
 
-  container.textContent = 'Eo am-pakana ny fangatahana...';
+  pendingList.innerHTML = '';
+  approvedList.innerHTML = '';
+  rejectedList.innerHTML = '';
 
   const { data, error } = await supabase.rpc(
     'admin_list_pcg_requests'
@@ -1321,49 +1342,86 @@ async function loadPublicMembers() {
 
   if (error) throw error;
 
-  container.innerHTML = '';
+  const requests = data || [];
 
-  if (!data || data.length === 0) {
-    container.textContent = 'Mbola tsy misy fangatahana PCG.';
-    return;
-  }
+  const groups = {
+    pending: requests.filter(request => request.status === 'pending'),
+    approved: requests.filter(request => request.status === 'approved'),
+    rejected: requests.filter(request => request.status === 'rejected')
+  };
 
-  data.forEach(request => {
-    const card = document.createElement('div');
-    card.className = 'category-row';
+  $('pcgShowPendingBtn').textContent =
+    '📩 Demandes en attente (' + groups.pending.length + ')';
 
-    const details = document.createElement('div');
+  $('pcgShowApprovedBtn').textContent =
+    '✅ Demandes acceptées (' + groups.approved.length + ')';
 
-    const name = document.createElement('strong');
-    name.textContent = request.full_name || 'Membre';
+  $('pcgShowRejectedBtn').textContent =
+    '❌ Demandes refusées (' + groups.rejected.length + ')';
 
-    const message = document.createElement('p');
-    message.textContent = request.message || 'Tsy nisy hafatra.';
-
-    const state = document.createElement('p');
-    state.textContent = 'Statut : ' + request.status;
-
-    details.append(name, message, state);
-    card.appendChild(details);
-
-    if (request.status === 'pending') {
-      ['approved', 'rejected'].forEach(decision => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.pcgRequest = request.request_id;
-        button.dataset.decision = decision;
-        button.textContent = decision === 'approved'
-          ? '✓ Accepter'
-          : '✕ Refuser';
-
-        card.appendChild(button);
-      });
+  function renderRequestCards(list, items, emptyMessage) {
+    if (!items.length) {
+      list.textContent = emptyMessage;
+      return;
     }
 
-    container.appendChild(card);
-  });
+    items.forEach(request => {
+      const card = document.createElement('div');
+      card.className = 'category-row';
+
+      const details = document.createElement('div');
+
+      const name = document.createElement('strong');
+      name.textContent = request.full_name || 'Membre';
+
+      const message = document.createElement('p');
+      message.textContent = request.message || 'Tsy nisy hafatra.';
+
+      const state = document.createElement('p');
+      state.textContent = 'Statut : ' + request.status;
+
+      details.append(name, message, state);
+      card.appendChild(details);
+
+      if (request.status === 'pending') {
+        ['approved', 'rejected'].forEach(decision => {
+          const actionButton = document.createElement('button');
+          actionButton.type = 'button';
+          actionButton.dataset.pcgRequest = request.request_id;
+          actionButton.dataset.decision = decision;
+
+          actionButton.textContent = decision === 'approved'
+            ? '✓ Accepter'
+            : '✕ Refuser';
+
+          card.appendChild(actionButton);
+        });
+      }
+
+      list.appendChild(card);
+    });
   }
- async function loadPcgAdminGrants() {
+
+  renderRequestCards(
+    pendingList,
+    groups.pending,
+    'Mbola tsy misy fangatahana miandry.'
+  );
+
+  renderRequestCards(
+    approvedList,
+    groups.approved,
+    'Mbola tsy misy fangatahana nekena.'
+  );
+
+  renderRequestCards(
+    rejectedList,
+    groups.rejected,
+    'Mbola tsy misy fangatahana nolavina.'
+  );
+}
+
+async function loadPcgAdminGrants() {
   const container = $('pcgGrantedMembers');
 
   container.textContent = 'Eo am-pakana ny lisitra...';
@@ -1376,12 +1434,18 @@ async function loadPublicMembers() {
 
   container.innerHTML = '';
 
-  if (!data || data.length === 0) {
-    container.textContent = 'Mbola tsy misy mpikambana nahazo alalana.';
+  const members = data || [];
+
+  $('pcgShowGrantsBtn').textContent =
+    '👥 Membres autorisés PCG (' + members.length + ')';
+
+  if (!members.length) {
+    container.textContent =
+      'Mbola tsy misy mpikambana nahazo alalana.';
     return;
   }
 
-  data.forEach(member => {
+  members.forEach(member => {
     const card = document.createElement('div');
     card.className = 'category-row';
 
@@ -1399,9 +1463,9 @@ async function loadPublicMembers() {
     revokeButton.textContent = '🚫 Esory ny alalana';
 
     revokeButton.addEventListener('click', async () => {
-      if (!confirm('Hanaisotra ny fahazoan-dalana PCG an’ity mpikambana ity ve ianao?')) {
-        return;
-      }
+      if (!confirm(
+        'Hanaisotra ny fahazoan-dalana PCG an’ity mpikambana ity ve ianao?'
+      )) return;
 
       revokeButton.disabled = true;
 
@@ -1424,7 +1488,7 @@ async function loadPublicMembers() {
     card.append(details, revokeButton);
     container.appendChild(card);
   });
- }
+}
  
 function renderPcgAccounts() {
   const container = $('pcgAccountsList');
