@@ -517,19 +517,34 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
       ireo mpikambana nahazo alalana.
     </p>
 
-    <button type="button" id="pcgRefreshRequestsBtn">
-      🔄 Havaozy ny fangatahana
-    </button>
 
-    <div id="pcgAdminRequests">
-      <p class="empty">
-        Mbola tsy nampidirina ny lisitry ny fangatahana.
-      </p>
-    </div>
+<button type="button" id="pcgRefreshRequestsBtn">
+  🔄 Havaozy ny fangatahana
+</button>
 
-    <h3>👥 Mpikambana nahazo alalana</h3>
+<div class="pcg-admin-menu">
+  <button type="button" id="pcgShowPendingBtn">📩 Demandes en attente</button>
+  <button type="button" id="pcgShowApprovedBtn">✅ Demandes acceptées</button>
+  <button type="button" id="pcgShowRejectedBtn">❌ Demandes refusées</button>
+  <button type="button" id="pcgShowGrantsBtn">👥 Membres autorisés PCG</button>
+</div>
 
-    <div id="pcgGrantedMembers">
+<div id="pcgAdminRequests">
+  <div id="pcgPendingRequests" hidden>
+    <p class="empty">Mbola tsy misy fangatahana miandry.</p>
+  </div>
+  <div id="pcgApprovedRequests" hidden>
+    <p class="empty">Mbola tsy misy fangatahana nekena.</p>
+  </div>
+  <div id="pcgRejectedRequests" hidden>
+    <p class="empty">Mbola tsy misy fangatahana nolavina.</p>
+  </div>
+</div>
+
+<div id="pcgGrantedMembers" hidden>
+  <p class="empty">Mbola tsy nampidirina ny lisitry ny mpikambana.</p>
+</div>
+   
       <p class="empty">
         Mbola tsy nampidirina ny lisitry ny mpikambana.
       </p>
