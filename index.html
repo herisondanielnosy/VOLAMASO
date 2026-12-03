@@ -1723,7 +1723,16 @@ async function showDashboard(user) {
     const isAdmin =
       profile.role === 'admin' &&
       profile.approval_status === 'approved';
+if (profile.approval_status === 'approved') {
+  const { error: chartError } = await supabase.rpc(
+    'ensure_user_accounting_chart'
+  );
 
+  if (chartError) {
+    console.error('Erreur plan comptable:', chartError);
+    throw chartError;
+  }
+}
     $('adminSection').classList.toggle('hidden', !isAdmin);try {
   await loadPcgAccess(user, isAdmin);
 } catch (pcgError) {
