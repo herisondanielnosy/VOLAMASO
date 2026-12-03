@@ -1491,7 +1491,7 @@ async function loadPcgAdminGrants() {
     container.appendChild(card);
   });
 }
- 
+
 function renderPcgAccounts() {
   const container = $('pcgAccountsList');
   const accounts = container.pcgData || [];
@@ -1514,14 +1514,13 @@ function renderPcgAccounts() {
       (!query || searchableText.includes(query));
   });
 
-  
-   container.innerHTML = '';
+  container.innerHTML = '';
 
-  if (!selectedClass) {
+  if (!query && !selectedClass) {
     const message = document.createElement('p');
     message.className = 'empty';
     message.textContent =
-  'Safidio ny Classe 1 hatramin’ny Classe 8 mba hahitana ny kaonty.';
+      'Soraty ny anaran-kaonty amin’ny teny frantsay na ny kaody, na fidio ny Classe 1 hatramin’ny 8.';
     container.appendChild(message);
     return;
   }
@@ -1529,13 +1528,15 @@ function renderPcgAccounts() {
   const count = document.createElement('p');
   count.className = 'smallnote';
   count.textContent =
-    filtered.length + ' / ' + accounts.length + ' compte(s)';
+    filtered.length + ' résultat(s) / ' +
+    accounts.length + ' compte(s)';
   container.appendChild(count);
 
   if (!filtered.length) {
     const empty = document.createElement('p');
     empty.className = 'empty';
-    empty.textContent = 'Tsy misy kaonty mifanaraka amin’ny fikarohana.';
+    empty.textContent =
+      'Tsy misy kaonty mifanaraka amin’ny fikarohana.';
     container.appendChild(empty);
     return;
   }
@@ -1554,7 +1555,8 @@ function renderPcgAccounts() {
     const translation = document.createElement('p');
     translation.className = 'smallnote';
     translation.textContent =
-      account.account_name_mg || 'Tsy mbola misy dikanteny malagasy';
+      account.account_name_mg ||
+      'Tsy mbola misy dikanteny malagasy';
 
     const info = document.createElement('small');
     info.textContent =
