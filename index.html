@@ -1724,9 +1724,15 @@ async function showDashboard(user) {
       profile.role === 'admin' &&
       profile.approval_status === 'approved';
 if (profile.approval_status === 'approved') {
-  const { error: chartError } = await supabase.rpc(
-    'ensure_user_accounting_chart'
-  );
+  const { data: chartInserted, error: chartError } =
+  await supabase.rpc('ensure_user_accounting_chart');
+
+if (chartError) {
+  console.error('Erreur plan comptable:', chartError);
+  throw chartError;
+}
+
+console.log('Kaonty comptable nampidirina:', chartInserted);
 
   if (chartError) {
     console.error('Erreur plan comptable:', chartError);
