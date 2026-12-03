@@ -1645,8 +1645,11 @@ async function showDashboard(user) {
   await loadPcgAccess(user, isAdmin);
 } catch (pcgError) {
   console.error('Erreur PCG:', pcgError);
-  $('pcgAccessStatus').textContent =
+
+  $('pcgMessage').textContent =
     'Erreur PCG : ' + pcgError.message;
+
+  $('pcgMessage').className = 'smallnote err';
     }
     try {
       await loadPublicMembers();
