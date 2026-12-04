@@ -2678,7 +2678,197 @@ function calculateJournalTotals() {
 
 $('journalLinesContainer').addEventListener('input', calculateJournalTotals);
    
-   
+
+// ENREGISTREMENT SECURISE DU JOURNAL
+$('saveJournalEntryBtn').addEventListener('click', async () => {
+  const button = $('saveJournalEntryBtn');
+  const message = $('journalMessage');
+
+  if (!currentUser) {
+    message.textContent = 'Erreur : utilisateur non connecté.';
+    return;
+  }
+
+  const entryDate = $('journalDate').value;
+  const reference = $('journalReference').value.trim();
+  const description = $('journalDescription').value.trim();
+
+  if (!entryDate || !description) {
+    message.textContent =
+      'Erreur : la date et le libellé sont obligatoires.';
+    return;
+  }
+
+  const lineElements = [
+    ...document.querySelectorAll('#journalLinesContainer .journal-line')
+  ];
+
+  if (lineElements.length < 2) {
+    message.textContent =
+      'Erreur : au moins deux lignes sont obligatoires.';
+    return;
+  }
+
+  const lines = [];
+  let totalDebit = 0;
+  let totalCredit = 0;
+
+  for (let i = 0; i < lineElements.length; i++) {
+    const line = lineElements[i];
+    const accountId = line.querySelector('.journal-account').value;
+    const debitInput = line.querySelector('.journal-debit');
+    const creditInput = line.querySelector('.journal-credit');
+
+    const debit = Number(debitInput.value);
+    const credit = Number(creditInput.value);
+
+    if (!accountId) {
+      message.textContent =
+        'Erreur : veuillez choisir un compte à la ligne ' + (i + 1) + '.';
+      return;
+    }
+
+    if (
+      !Number.isFinite(debit) ||
+      !Number.isFinite(credit) ||
+      debit < 0 ||
+      credit < 0
+    ) {
+      message.textContent =
+        'Erreur : montant invalide à la ligne ' + (i + 1) + '.';
+      return;
+    }
+
+    if ((debit > 0 && credit > 0) || (debit === 0 && credit === 0)) {
+      message.textContent =
+        'Erreur : une ligne doit contenir soit un Débit, soit un Crédit, à la ligne ' +
+        (i + 1) + '.';
+      return;
+    }
+
+    totalDebit += debit;
+    totalCredit += credit;
+
+    lines.push({
+      user_id: currentUser.id,
+      account_id: accountId,
+      line_number: i + 1,
+      description: description,
+      debit: debit,
+      credit: credit
+    });
+  }
+
+  if (totalDebit <= 0 || totalCredit <= 0) {
+    message.textContent =
+      'Erreur : il faut au moins un montant au Débit et un au Crédit.';
+    return;
+  }
+
+  if (Math.abs(totalDebit - totalCredit) > 0.000001) {
+    message.textContent =
+      'Erreur : le total Débit (' + totalDebit +
+      ') ne correspond pas au total Crédit (' + totalCredit +
+      '). Veuillez vérifier votre écriture.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Vérification et enregistrement...';
+
+  let entryId = null;
+
+  try {
+    const accountIds = [...new Set(lines.map(line => line.account_id))];
+
+    const { data: validAccounts, error: accountError } = await supabase
+      .from('accounting_accounts')
+      .select('id')
+      .eq('user_id', currentUser.id)
+      .in('id', accountIds);
+
+    if (accountError) throw accountError;
+
+    if (!validAccounts || validAccounts.length !== accountIds.length) {
+      throw new Error('Un ou plusieurs comptes sélectionnés sont invalides.');
+    }
+
+    const { data: entry, error: entryError } = await supabase
+      .from('journal_entries')
+      .insert({
+        user_id: currentUser.id,
+        entry_date: entryDate,
+        journal_code: 'OD',
+        reference: reference || null,
+        description: description,
+        status: 'draft'
+      })
+      .select('id')
+      .single();
+
+    if (entryError) throw entryError;
+
+    entryId = entry.id;
+
+    const journalLines = lines.map(line => ({
+      ...line,
+      entry_id: entryId
+    }));
+
+    const { error: linesError } = await supabase
+      .from('journal_lines')
+      .insert(journalLines);
+
+    if (linesError) {
+      await supabase
+        .from('journal_entries')
+        .delete()
+        .eq('id', entryId)
+        .eq('user_id', currentUser.id)
+        .eq('status', 'draft');
+
+      entryId = null;
+      throw linesError;
+    }
+
+    const { error: postError } = await supabase
+      .from('journal_entries')
+      .update({ status: 'posted' })
+      .eq('id', entryId)
+      .eq('user_id', currentUser.id);
+
+    if (postError) {
+      throw new Error(
+        'Écriture enregistrée en brouillon, mais validation impossible : ' +
+        postError.message
+      );
+    }
+
+    message.textContent =
+      '✓ Écriture comptable enregistrée et validée avec succès.';
+
+    $('journalReference').value = '';
+    $('journalDescription').value = '';
+    $('journalDate').value =
+      new Date().toLocaleDateString('en-CA');
+
+    document.querySelectorAll('.journal-line').forEach(line => {
+      line.querySelector('.journal-account').value = '';
+      line.querySelector('.journal-debit').value = '0';
+      line.querySelector('.journal-credit').value = '0';
+    });
+
+    calculateJournalTotals();
+
+  } catch (error) {
+    console.error('Erreur Journal comptable:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+     
+ 
 $('logoutBtn').addEventListener('click',async() => {
   try {
     const {error} = await supabase.auth.signOut();
