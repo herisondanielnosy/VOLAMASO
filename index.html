@@ -749,17 +749,56 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     <input type="date" id="journalDate">
   </div>
 
-  <div class="grid2">
-    <div class="field">
-      <label for="journalReference">Référence</label>
-      <input type="text" id="journalReference" placeholder="Ex: FACT-001">
-    </div>
+  <div id="operatorCodeSection" class="section">
+  <h3>👤 Code opérateur VOLAMASO</h3>
+  <p class="smallnote">
+    Créez votre code personnel avant votre première opération.
+    3 à 6 lettres majuscules.
+  </p>
 
-    <div class="field">
-      <label for="journalDescription">Libellé de l'opération</label>
-      <input type="text" id="journalDescription" placeholder="Description de l'opération">
-    </div>
+  <div class="field">
+    <label for="operatorCodeInput">Mon code personnel</label>
+    <input
+      type="text"
+      id="operatorCodeInput"
+      maxlength="6"
+      minlength="3"
+      placeholder="Ex: NOSY"
+      autocomplete="off"
+    >
   </div>
+
+  <button
+    type="button"
+    class="primary"
+    id="saveOperatorCodeBtn"
+  >
+    Enregistrer mon code
+  </button>
+
+  <p id="operatorCodeMessage" class="message"></p>
+</div>
+
+<div class="grid2">
+  <div class="field">
+    <label for="journalReference">Référence automatique</label>
+    <input
+      type="text"
+      id="journalReference"
+      placeholder="Générée automatiquement"
+      readonly
+    >
+  </div>
+
+  <div class="field">
+    <label for="journalDescription">Libellé de l'opération</label>
+    <input
+      type="text"
+      id="journalDescription"
+      placeholder="Description de l'opération"
+    >
+  </div>
+</div>
 
   <h3>Lignes comptables</h3>
 
