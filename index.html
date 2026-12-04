@@ -2573,16 +2573,35 @@ async function loadJournalAccounts() {
 // Charger les comptes à l'ouverture de la Comptabilité
 $('openAccountingBtn').addEventListener('click', loadJournalAccounts);
 
+
+// Bokotra famafana ligne comptable
+function addJournalDeleteButton(line) {
+  if (line.querySelector('.remove-journal-line')) return;
+
+  line.style.gridTemplateColumns =
+    'minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto';
+
+  const deleteButton = document.createElement('button');
+  deleteButton.type = 'button';
+  deleteButton.className = 'soft remove-journal-line';
+  deleteButton.textContent = '🗑️';
+  deleteButton.title = 'Supprimer cette ligne';
+  deleteButton.setAttribute('aria-label', 'Supprimer cette ligne');
+
+  line.appendChild(deleteButton);
+}
+
+// Manampy bokotra famafana amin'ireo lignes efa misy
+document.querySelectorAll('#journalLinesContainer .journal-line')
+  .forEach(addJournalDeleteButton);
+
 // Ajouter une ligne comptable
 $('addJournalLineBtn').addEventListener('click', () => {
   const container = $('journalLinesContainer');
 
   const line = document.createElement('div');
   line.className = 'journal-line';
-  line.style.cssText =
-    'display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px';
-
-  const firstSelect = document.querySelector('.journal-account');
+  line.style.cssText = 'display:grid;gap:8px;margin-bottom:12px';
 
   line.innerHTML = `
     <div class="field">
@@ -2599,13 +2618,42 @@ $('addJournalLineBtn').addEventListener('click', () => {
     </div>
   `;
 
+  const firstSelect = document.querySelector('.journal-account');
   const newSelect = line.querySelector('.journal-account');
 
   if (firstSelect) {
     newSelect.innerHTML = firstSelect.innerHTML;
   }
 
+  addJournalDeleteButton(line);
   container.appendChild(line);
+});
+
+// Famafana miaraka amin'ny fanamafisana
+$('journalLinesContainer').addEventListener('click', event => {
+  const deleteButton = event.target.closest('.remove-journal-line');
+
+  if (!deleteButton) return;
+
+  const container = $('journalLinesContainer');
+  const lines = container.querySelectorAll('.journal-line');
+
+  if (lines.length <= 2) {
+    $('journalMessage').textContent =
+      'Erreur : au moins deux lignes comptables sont obligatoires.';
+    return;
+  }
+
+  if (!confirm('Voulez-vous vraiment supprimer cette ligne ?')) {
+    return;
+  }
+
+  deleteButton.closest('.journal-line').remove();
+
+  calculateJournalTotals();
+
+  $('journalMessage').textContent =
+    'Ligne comptable supprimée.';
 });
 
 // Calcul automatique Débit et Crédit
@@ -2629,6 +2677,7 @@ function calculateJournalTotals() {
 }
 
 $('journalLinesContainer').addEventListener('input', calculateJournalTotals);
+   
    
 $('logoutBtn').addEventListener('click',async() => {
   try {
