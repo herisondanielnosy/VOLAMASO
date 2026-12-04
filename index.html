@@ -2567,6 +2567,84 @@ $('backToDashboardBtn').addEventListener('click', () => {
   $('dashboard').classList.remove('hidden');
   window.scrollTo(0, 0);
 });
+
+
+// CODE OPERATEUR PERSONNEL
+async function loadOperatorCode() {
+  const input = $('operatorCodeInput');
+  const message = $('operatorCodeMessage');
+  const saveButton = $('saveOperatorCodeBtn');
+
+  if (!currentUser) return;
+
+  const { data, error } = await supabase
+    .from('accounting_operator_codes')
+    .select('operator_code')
+    .eq('user_id', currentUser.id)
+    .maybeSingle();
+
+  if (error) {
+    message.textContent = 'Erreur : ' + error.message;
+    return;
+  }
+
+  if (data) {
+    input.value = data.operator_code;
+    input.readOnly = true;
+    saveButton.classList.add('hidden');
+    message.textContent = 'Votre code est enregistré : ' + data.operator_code;
+  } else {
+    input.value = '';
+    input.readOnly = false;
+    saveButton.classList.remove('hidden');
+    message.textContent = 'Créez votre code personnel avant votre première opération.';
+  }
+}
+
+// Transformer automatiquement en majuscules
+$('operatorCodeInput').addEventListener('input', () => {
+  $('operatorCodeInput').value = $('operatorCodeInput').value
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .slice(0, 6);
+});
+
+// Enregistrer le code opérateur
+$('saveOperatorCodeBtn').addEventListener('click', async () => {
+  const button = $('saveOperatorCodeBtn');
+  const input = $('operatorCodeInput');
+  const message = $('operatorCodeMessage');
+  const code = input.value.trim().toUpperCase();
+
+  if (!/^[A-Z]{3,6}$/.test(code)) {
+    message.textContent = 'Erreur : entrez 3 à 6 lettres majuscules.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Enregistrement en cours...';
+
+  try {
+    const { data, error } = await supabase.rpc(
+      'set_accounting_operator_code',
+      { p_code: code }
+    );
+
+    if (error) throw error;
+
+    message.textContent = 'Code opérateur enregistré : ' + data;
+    await loadOperatorCode();
+
+  } catch (error) {
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// Charger le code à l'ouverture de la Comptabilité
+$('openAccountingBtn').addEventListener('click', loadOperatorCode);
+ 
  
 // JOURNAL : chargement des comptes
 async function loadJournalAccounts() {
