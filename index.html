@@ -2528,6 +2528,108 @@ $('backToDashboardBtn').addEventListener('click', () => {
   $('dashboard').classList.remove('hidden');
   window.scrollTo(0, 0);
 });
+ 
+// JOURNAL : chargement des comptes
+async function loadJournalAccounts() {
+  const selects = document.querySelectorAll('.journal-account');
+  const message = $('journalMessage');
+
+  if (!currentUser) {
+    message.textContent = 'Veuillez vous connecter.';
+    return;
+  }
+
+  message.textContent = 'Chargement des comptes...';
+
+  const { data, error } = await supabase
+    .from('accounting_accounts')
+    .select('id, account_code, account_name, account_name_fr, account_name_mg')
+    .eq('user_id', currentUser.id)
+    .order('account_code');
+
+  if (error) {
+    console.error(error);
+    message.textContent = 'Erreur de chargement : ' + error.message;
+    return;
+  }
+
+  selects.forEach(select => {
+    select.innerHTML = '<option value="">Choisir un compte</option>';
+
+    (data || []).forEach(account => {
+      const option = document.createElement('option');
+      option.value = account.id;
+      option.textContent =
+        account.account_code + ' - ' +
+        (account.account_name_mg || account.account_name_fr || account.account_name);
+
+      select.appendChild(option);
+    });
+  });
+
+  message.textContent = data.length + ' comptes chargés.';
+}
+
+// Charger les comptes à l'ouverture de la Comptabilité
+$('openAccountingBtn').addEventListener('click', loadJournalAccounts);
+
+// Ajouter une ligne comptable
+$('addJournalLineBtn').addEventListener('click', () => {
+  const container = $('journalLinesContainer');
+
+  const line = document.createElement('div');
+  line.className = 'journal-line';
+  line.style.cssText =
+    'display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px';
+
+  const firstSelect = document.querySelector('.journal-account');
+
+  line.innerHTML = `
+    <div class="field">
+      <label>Compte</label>
+      <select class="journal-account"></select>
+    </div>
+    <div class="field">
+      <label>Débit (Ar)</label>
+      <input type="number" class="journal-debit" min="0" step="1" value="0">
+    </div>
+    <div class="field">
+      <label>Crédit (Ar)</label>
+      <input type="number" class="journal-credit" min="0" step="1" value="0">
+    </div>
+  `;
+
+  const newSelect = line.querySelector('.journal-account');
+
+  if (firstSelect) {
+    newSelect.innerHTML = firstSelect.innerHTML;
+  }
+
+  container.appendChild(line);
+});
+
+// Calcul automatique Débit et Crédit
+function calculateJournalTotals() {
+  let debit = 0;
+  let credit = 0;
+
+  document.querySelectorAll('.journal-debit').forEach(input => {
+    debit += Number(input.value) || 0;
+  });
+
+  document.querySelectorAll('.journal-credit').forEach(input => {
+    credit += Number(input.value) || 0;
+  });
+
+  $('journalTotalDebit').value =
+    debit.toLocaleString('fr-FR') + ' Ar';
+
+  $('journalTotalCredit').value =
+    credit.toLocaleString('fr-FR') + ' Ar';
+}
+
+$('journalLinesContainer').addEventListener('input', calculateJournalTotals);
+   
 $('logoutBtn').addEventListener('click',async() => {
   try {
     const {error} = await supabase.auth.signOut();
