@@ -137,7 +137,44 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     transform: translateY(0);
   }
 }
- 
+ /* TABLEAU HISTORIQUE DU JOURNAL */
+#journalHistoryList {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 15px;
+}
+
+#journalHistoryList .data-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  table-layout: auto;
+  background: white;
+}
+
+#journalHistoryList .data-table th,
+#journalHistoryList .data-table td {
+  border: 2px solid #172b49;
+  padding: 12px 10px;
+  text-align: center;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+#journalHistoryList .data-table th {
+  background: #edf2f7;
+  color: #102747;
+  font-weight: bold;
+  text-transform: lowercase;
+}
+
+#journalHistoryList .data-table tbody tr:nth-child(even) {
+  background: #f5f7fa;
+}
+
+#journalHistoryList .data-table tbody tr:hover {
+  background: #e8f5ef;
+}
 </style>
 </head>
 <body>
