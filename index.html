@@ -2807,7 +2807,7 @@ $('saveJournalEntryBtn').addEventListener('click', async () => {
   }
 
   const entryDate = $('journalDate').value;
-  const reference = $('journalReference').value.trim();
+let reference = '';
   const description = $('journalDescription').value.trim();
 
   if (!entryDate || !description) {
@@ -2909,14 +2909,25 @@ $('saveJournalEntryBtn').addEventListener('click', async () => {
     if (!validAccounts || validAccounts.length !== accountIds.length) {
       throw new Error('Un ou plusieurs comptes sélectionnés sont invalides.');
     }
+// Génération automatique de la référence
+const { data: generatedReference, error: referenceError } =
+  await supabase.rpc('next_accounting_reference');
 
+if (referenceError) throw referenceError;
+
+if (!generatedReference) {
+  throw new Error('Impossible de générer la référence automatique.');
+}
+
+reference = generatedReference;
+$('journalReference').value = reference;
     const { data: entry, error: entryError } = await supabase
       .from('journal_entries')
       .insert({
         user_id: currentUser.id,
         entry_date: entryDate,
         journal_code: 'OD',
-        reference: reference || null,
+        reference: reference,
         description: description,
         status: 'draft'
       })
