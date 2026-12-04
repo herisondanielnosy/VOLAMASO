@@ -3255,9 +3255,27 @@ printButton.addEventListener('click', () => {
           margin: 30px;
           color: #172b49;
         }
-        h1 {
-          text-align: center;
+                .print-brand {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 15px;
+          border-bottom: 3px solid #d6a83e;
+          padding-bottom: 15px;
+        }
+        .print-logo {
+          width: 100px;
+          height: 85px;
+          object-fit: contain;
+        }
+        .print-brand h1 {
+          color: #102747;
+          font-size: 28px;
           margin-bottom: 5px;
+        }
+        .print-brand .subtitle {
+          color: #555;
+          font-size: 12px;
         }
         h2 {
           text-align: center;
@@ -3306,8 +3324,17 @@ printButton.addEventListener('click', () => {
       </style>
     </head>
     <body>
-      <h1>VOLAMASO</h1>
-      <p class="subtitle">Votre gestion financière simplifiée</p>
+            <div class="print-brand">
+        <img
+          class="print-logo"
+          src="https://raw.githubusercontent.com/herisondanielnosy/VOLAMASO/main/file_00000000c1108208b0277610c0f1e1c3.png"
+          alt="Logo officiel VOLAMASO"
+        >
+        <div>
+          <h1>VOLAMASO</h1>
+          <p class="subtitle">Votre gestion financière simplifiée</p>
+        </div>
+      </div>
       <h2>PIÈCE COMPTABLE - JOURNAL</h2>
 
       <div class="info">
