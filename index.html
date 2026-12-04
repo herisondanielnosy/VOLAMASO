@@ -2439,7 +2439,18 @@ $('signupBtn').addEventListener('click',async() => {
     button.disabled = false;
   }
 });
+// Navigation Dashboard / Comptabilité
+$('openAccountingBtn').addEventListener('click', () => {
+  $('dashboard').classList.add('hidden');
+  $('accountingWorkspace').classList.remove('hidden');
+  window.scrollTo(0, 0);
+});
 
+$('backToDashboardBtn').addEventListener('click', () => {
+  $('accountingWorkspace').classList.add('hidden');
+  $('dashboard').classList.remove('hidden');
+  window.scrollTo(0, 0);
+});
 $('logoutBtn').addEventListener('click',async() => {
   try {
     const {error} = await supabase.auth.signOut();
