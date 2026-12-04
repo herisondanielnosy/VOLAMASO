@@ -737,15 +737,93 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     </div>
   </section>
 
-  <section class="section" id="accountingContent">
-    <h2>📒 Journal comptable</h2>
-    <p class="smallnote">
-      Espace de saisie des écritures comptables.
-    </p>
-    <p class="empty">
-      Miandry ny fananganana ny Journal...
-    </p>
-  </section>
+
+<section class="section" id="accountingContent">
+  <h2>📒 Journal comptable</h2>
+  <p class="smallnote">
+    Enregistrement des opérations comptables.
+  </p>
+
+  <div class="field">
+    <label for="journalDate">Date de l'opération</label>
+    <input type="date" id="journalDate">
+  </div>
+
+  <div class="grid2">
+    <div class="field">
+      <label for="journalReference">Référence</label>
+      <input type="text" id="journalReference" placeholder="Ex: FACT-001">
+    </div>
+
+    <div class="field">
+      <label for="journalDescription">Libellé de l'opération</label>
+      <input type="text" id="journalDescription" placeholder="Description de l'opération">
+    </div>
+  </div>
+
+  <h3>Lignes comptables</h3>
+
+  <div id="journalLinesContainer">
+
+    <div class="journal-line" style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px">
+      <div class="field">
+        <label>Compte</label>
+        <select class="journal-account">
+          <option value="">Chargement des comptes...</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Débit (Ar)</label>
+        <input type="number" class="journal-debit" min="0" step="1" value="0">
+      </div>
+      <div class="field">
+        <label>Crédit (Ar)</label>
+        <input type="number" class="journal-credit" min="0" step="1" value="0">
+      </div>
+    </div>
+
+    <div class="journal-line" style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:12px">
+      <div class="field">
+        <label>Compte</label>
+        <select class="journal-account">
+          <option value="">Chargement des comptes...</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Débit (Ar)</label>
+        <input type="number" class="journal-debit" min="0" step="1" value="0">
+      </div>
+      <div class="field">
+        <label>Crédit (Ar)</label>
+        <input type="number" class="journal-credit" min="0" step="1" value="0">
+      </div>
+    </div>
+
+  </div>
+
+  <div class="btnrow">
+    <button type="button" class="soft" id="addJournalLineBtn">
+      ➕ Ajouter une ligne
+    </button>
+  </div>
+
+  <div class="grid2">
+    <div class="field">
+      <label>Total Débit</label>
+      <input type="text" id="journalTotalDebit" readonly value="0 Ar">
+    </div>
+    <div class="field">
+      <label>Total Crédit</label>
+      <input type="text" id="journalTotalCredit" readonly value="0 Ar">
+    </div>
+  </div>
+
+  <p id="journalMessage" class="message"></p>
+
+  <button type="button" class="primary full" id="saveJournalEntryBtn">
+    💾 Enregistrer l'écriture
+  </button>
+</section>
 
 </section>
 </main>
