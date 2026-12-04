@@ -3053,7 +3053,8 @@ $('journalReference').value = reference;
 });
 
  // HISTORIQUE DU JOURNAL
-async function loadJournalHistory() {
+
+ async function loadJournalHistory() {
   const list = $('journalHistoryList');
   const message = $('journalHistoryMessage');
   const refreshButton = $('refreshJournalHistoryBtn');
@@ -3087,19 +3088,39 @@ async function loadJournalHistory() {
 
     const { data: lines, error: linesError } = await supabase
       .from('journal_lines')
-      .select('entry_id, debit, credit')
+      .select('entry_id, account_id, line_number, description, debit, credit')
       .eq('user_id', currentUser.id)
       .in('entry_id', entryIds);
 
     if (linesError) throw linesError;
 
+    const accountIds = [
+      ...new Set((lines || []).map(line => line.account_id))
+    ];
+
+    const { data: accounts, error: accountsError } = await supabase
+      .from('accounting_accounts')
+      .select('id, account_code, account_name, account_name_fr, account_name_mg')
+      .eq('user_id', currentUser.id)
+      .in('id', accountIds);
+
+    if (accountsError) throw accountsError;
+
+    const accountMap = {};
+    (accounts || []).forEach(account => {
+      accountMap[account.id] = account;
+    });
+
+    const linesByEntry = {};
     const totals = {};
 
     (lines || []).forEach(line => {
-      if (!totals[line.entry_id]) {
+      if (!linesByEntry[line.entry_id]) {
+        linesByEntry[line.entry_id] = [];
         totals[line.entry_id] = { debit: 0, credit: 0 };
       }
 
+      linesByEntry[line.entry_id].push(line);
       totals[line.entry_id].debit += Number(line.debit || 0);
       totals[line.entry_id].credit += Number(line.credit || 0);
     });
@@ -3112,10 +3133,11 @@ async function loadJournalHistory() {
         <tr>
           <th>Date</th>
           <th>Référence</th>
-          <th>Libellé</th>
+          <th>Libellés</th>
           <th>Débit</th>
           <th>Crédit</th>
           <th>Statut</th>
+          <th>Détails</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -3147,7 +3169,88 @@ async function loadJournalHistory() {
         tr.appendChild(td);
       });
 
+      const actionCell = document.createElement('td');
+      const detailButton = document.createElement('button');
+
+      detailButton.type = 'button';
+      detailButton.className = 'soft';
+      detailButton.textContent = 'Voir détails';
+
+      actionCell.appendChild(detailButton);
+      tr.appendChild(actionCell);
       tbody.appendChild(tr);
+
+      const detailRow = document.createElement('tr');
+      detailRow.hidden = true;
+
+      const detailCell = document.createElement('td');
+      detailCell.colSpan = 7;
+      detailCell.style.background = '#f3f5f9';
+      detailCell.style.padding = '12px';
+
+      const detailTitle = document.createElement('strong');
+      detailTitle.textContent = 'Détail des lignes comptables';
+      detailCell.appendChild(detailTitle);
+
+      const detailTable = document.createElement('table');
+      detailTable.className = 'data-table';
+      detailTable.style.marginTop = '10px';
+
+      detailTable.innerHTML = `
+        <thead>
+          <tr>
+            <th>N°</th>
+            <th>Compte</th>
+            <th>Libellé</th>
+            <th>Débit</th>
+            <th>Crédit</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      `;
+
+      const detailBody = detailTable.querySelector('tbody');
+      const entryLines = linesByEntry[entry.id] || [];
+
+      entryLines
+        .sort((a, b) => a.line_number - b.line_number)
+        .forEach(line => {
+          const account = accountMap[line.account_id] || {};
+
+          const accountName =
+            account.account_name_mg ||
+            account.account_name_fr ||
+            account.account_name ||
+            'Compte inconnu';
+
+          const row = document.createElement('tr');
+
+          const detailValues = [
+            line.line_number,
+            (account.account_code || '') + ' - ' + accountName,
+            line.description || '',
+            money.format(Number(line.debit || 0)) + ' Ar',
+            money.format(Number(line.credit || 0)) + ' Ar'
+          ];
+
+          detailValues.forEach(value => {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.appendChild(cell);
+          });
+
+          detailBody.appendChild(row);
+        });
+
+      detailCell.appendChild(detailTable);
+      detailRow.appendChild(detailCell);
+      tbody.appendChild(detailRow);
+
+      detailButton.addEventListener('click', () => {
+        detailRow.hidden = !detailRow.hidden;
+        detailButton.textContent =
+          detailRow.hidden ? 'Voir détails' : 'Masquer détails';
+      });
     });
 
     list.appendChild(table);
@@ -3156,13 +3259,12 @@ async function loadJournalHistory() {
 
   } catch (error) {
     console.error('Erreur historique Journal:', error);
-    message.textContent =
-      'Erreur : ' + error.message;
+    message.textContent = 'Erreur : ' + error.message;
   } finally {
     refreshButton.disabled = false;
   }
-}
-
+ }
+ 
 $('refreshJournalHistoryBtn').addEventListener(
   'click',
   loadJournalHistory
