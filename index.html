@@ -3168,18 +3168,177 @@ $('journalReference').value = reference;
         td.textContent = value;
         tr.appendChild(td);
       });
+      
+const actionCell = document.createElement('td');
 
-      const actionCell = document.createElement('td');
-      const detailButton = document.createElement('button');
+const detailButton = document.createElement('button');
+detailButton.type = 'button';
+detailButton.className = 'soft';
+detailButton.textContent = 'Voir détails';
 
-      detailButton.type = 'button';
-      detailButton.className = 'soft';
-      detailButton.textContent = 'Voir détails';
+const printButton = document.createElement('button');
+printButton.type = 'button';
+printButton.className = 'soft';
+printButton.textContent = '🖨️ Imprimer / PDF';
+printButton.style.marginTop = '6px';
 
-      actionCell.appendChild(detailButton);
-      tr.appendChild(actionCell);
-      tbody.appendChild(tr);
+printButton.addEventListener('click', () => {
+  const printWindow = window.open('', '_blank');
 
+  if (!printWindow) {
+    alert('Autorisez les fenêtres pop-up pour imprimer.');
+    return;
+  }
+
+  const escapeHtml = value =>
+    String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[char]);
+
+  const entryLines = (linesByEntry[entry.id] || [])
+    .slice()
+    .sort((a, b) => a.line_number - b.line_number);
+
+  const rowsHtml = entryLines.map(line => {
+    const account = accountMap[line.account_id] || {};
+    const accountName =
+      account.account_name_mg ||
+      account.account_name_fr ||
+      account.account_name ||
+      'Compte inconnu';
+
+    return `
+      <tr>
+        <td>${escapeHtml(line.line_number)}</td>
+        <td>${escapeHtml(account.account_code || '')} - ${escapeHtml(accountName)}</td>
+        <td>${escapeHtml(line.description || '')}</td>
+        <td class="number">${money.format(Number(line.debit || 0))} Ar</td>
+        <td class="number">${money.format(Number(line.credit || 0))} Ar</td>
+      </tr>
+    `;
+  }).join('');
+
+  const printHtml = `
+    <!DOCTYPE html>
+    <html lang="fr">
+    <head>
+      <meta charset="UTF-8">
+      <title>${escapeHtml(entry.reference || 'Journal')}</title>
+      <style>
+        body {
+          font-family: Arial, sans-serif;
+          margin: 30px;
+          color: #172b49;
+        }
+        h1 {
+          text-align: center;
+          margin-bottom: 5px;
+        }
+        h2 {
+          text-align: center;
+          font-size: 18px;
+          margin-top: 25px;
+        }
+        .subtitle {
+          text-align: center;
+          color: #555;
+        }
+        .info {
+          margin: 25px 0;
+          line-height: 1.9;
+        }
+        table {
+          width: 100%;
+          border-collapse: collapse;
+          margin-top: 15px;
+        }
+        th, td {
+          border: 1px solid #333;
+          padding: 9px 6px;
+          font-size: 12px;
+        }
+        th {
+          background: #edf2f7;
+        }
+        .number {
+          text-align: right;
+          white-space: nowrap;
+        }
+        .totals {
+          margin-top: 20px;
+          text-align: right;
+          line-height: 1.9;
+          font-weight: bold;
+        }
+        .footer {
+          margin-top: 55px;
+          display: flex;
+          justify-content: space-between;
+        }
+        @media print {
+          body { margin: 15mm; }
+        }
+      </style>
+    </head>
+    <body>
+      <h1>VOLAMASO</h1>
+      <p class="subtitle">Votre gestion financière simplifiée</p>
+      <h2>PIÈCE COMPTABLE - JOURNAL</h2>
+
+      <div class="info">
+        <strong>Date :</strong> ${escapeHtml(entry.entry_date)}<br>
+        <strong>Référence :</strong> ${escapeHtml(entry.reference || '')}<br>
+        <strong>Libellé :</strong> ${escapeHtml(entry.description || '')}<br>
+        <strong>Statut :</strong>
+        ${entry.status === 'posted' ? 'Validée' : 'Brouillon'}
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>N°</th>
+            <th>Compte</th>
+            <th>Libellé</th>
+            <th>Débit</th>
+            <th>Crédit</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+
+      <div class="totals">
+        Total Débit : ${money.format(total.debit)} Ar<br>
+        Total Crédit : ${money.format(total.credit)} Ar
+      </div>
+
+      <div class="footer">
+        <span>Signature :</span>
+        <span>Visa :</span>
+      </div>
+    </body>
+    </html>
+  `;
+
+  printWindow.document.write(printHtml);
+  printWindow.document.close();
+
+  setTimeout(() => {
+    printWindow.focus();
+    printWindow.print();
+  }, 500);
+});
+
+actionCell.appendChild(detailButton);
+actionCell.appendChild(document.createElement('br'));
+actionCell.appendChild(printButton);
+
+tr.appendChild(actionCell);
+tbody.appendChild(tr);
+     
       const detailRow = document.createElement('tr');
       detailRow.hidden = true;
 
