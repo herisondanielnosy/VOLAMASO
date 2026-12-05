@@ -2625,6 +2625,27 @@ $('loginBtn').addEventListener('click',async() => {
   }
 });
 
+$('facebookLoginBtn').addEventListener('click', async () => {
+  const button = $('facebookLoginBtn');
+  button.disabled = true;
+  setStatus('Connexion avec Facebook en cours...');
+
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'facebook',
+      options: {
+        redirectTo: window.location.origin + window.location.pathname
+      }
+    });
+
+    if (error) throw error;
+  } catch (error) {
+    setMessage('authMessage', 'Connexion Facebook impossible : ' + error.message, true);
+    setStatus('Connexion Facebook impossible.', true);
+    button.disabled = false;
+  }
+});
+ 
 $('signupBtn').addEventListener('click',async() => {
   const fullName = $('fullName').value.trim();
   const email = $('signupEmail').value.trim();
