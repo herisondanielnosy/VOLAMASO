@@ -4016,6 +4016,313 @@ async function loadGrandLivre() {
     }
 
     list.innerHTML = html;
+   
+// BOUTON PDF DU GRAND LIVRE
+const printGrandLivreBtn = document.createElement('button');
+printGrandLivreBtn.type = 'button';
+printGrandLivreBtn.className = 'primary full';
+printGrandLivreBtn.style.margin = '18px 0';
+printGrandLivreBtn.textContent = '🖨️ Imprimer / PDF Grand Livre';
+
+printGrandLivreBtn.addEventListener('click', () => {
+  const printWindow = window.open('', '_blank');
+
+  if (!printWindow) {
+    alert('Autorisez les fenêtres pop-up pour imprimer.');
+    return;
+  }
+
+  const generatedBy =
+    currentUser?.user_metadata?.full_name ||
+    currentUser?.email ||
+    'Utilisateur VOLAMASO';
+
+  const generatedAt = new Date().toLocaleString('fr-FR');
+
+  let totalDebit = 0;
+  let totalCredit = 0;
+  let tablesHtml = '';
+
+  Object.values(groups).forEach(group => {
+    if (!group.lines.length) return;
+
+    const account = group.account;
+    const accountName =
+      account.account_name_mg ||
+      account.account_name_fr ||
+      account.account_name ||
+      '';
+
+    let rowsHtml = '';
+
+    group.lines.forEach(item => {
+      totalDebit += item.debit;
+      totalCredit += item.credit;
+
+      rowsHtml += `
+        <tr>
+          <td>${escapeHtml(item.entry.entry_date)}</td>
+          <td>${escapeHtml(item.entry.reference || '')}</td>
+          <td>${escapeHtml(
+            item.line.description ||
+            item.entry.description ||
+            ''
+          )}</td>
+          <td class="number">${money.format(item.debit)} Ar</td>
+          <td class="number">${money.format(item.credit)} Ar</td>
+          <td class="number">${money.format(item.balance)} Ar</td>
+        </tr>
+      `;
+    });
+
+    tablesHtml += `
+      <h3>
+        ${escapeHtml(account.account_code)} -
+        ${escapeHtml(accountName)}
+      </h3>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Référence</th>
+            <th>Libellé</th>
+            <th>Débit</th>
+            <th>Crédit</th>
+            <th>Solde</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
+  });
+
+  const printHtml = `
+    <!DOCTYPE html>
+    <html lang="fr">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Grand Livre VOLAMASO</title>
+
+      <style>
+        body {
+          font-family: Arial, sans-serif;
+          margin: 25px;
+          color: #172b49;
+        }
+
+        .print-brand {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 15px;
+          border-bottom: 3px solid #d6a83e;
+          padding-bottom: 15px;
+        }
+
+        .print-logo {
+          width: 90px;
+          height: 80px;
+          object-fit: contain;
+        }
+
+        h1 {
+          color: #102747;
+          margin-bottom: 5px;
+        }
+
+        h2 {
+          text-align: center;
+          margin-top: 25px;
+        }
+
+        h3 {
+          background: #edf2f7;
+          border-left: 5px solid #15945b;
+          padding: 12px;
+          margin-top: 25px;
+        }
+
+        .info {
+          margin: 20px 0;
+          line-height: 1.9;
+        }
+
+        table {
+          width: 100%;
+          border-collapse: collapse;
+          margin: 12px 0 25px;
+        }
+
+        th, td {
+          border: 1px solid #333;
+          padding: 8px 5px;
+          font-size: 10px;
+        }
+
+        th {
+          background: #edf2f7;
+          color: #102747;
+        }
+
+        .number {
+          text-align: right;
+          white-space: nowrap;
+        }
+
+        .totals {
+          margin-top: 20px;
+          text-align: right;
+          line-height: 2;
+          font-weight: bold;
+          border-top: 2px solid #172b49;
+          padding-top: 12px;
+        }
+
+        .document-authentication {
+          margin-top: 38px;
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 24px;
+          page-break-inside: avoid;
+        }
+
+        .author-block {
+          font-size: 12px;
+          line-height: 1.9;
+          flex: 1;
+        }
+
+        .signature-block {
+          width: 190px;
+          text-align: center;
+          font-size: 12px;
+        }
+
+        .signature-line {
+          height: 48px;
+          border-bottom: 1px solid #172b49;
+          margin: 8px 0 12px;
+        }
+
+        .volamaso-stamp {
+          width: 142px;
+          height: 142px;
+          margin: 0 auto;
+          border: 3px double #2455a4;
+          border-radius: 50%;
+          color: #2455a4;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          align-items: center;
+          text-align: center;
+          padding: 12px;
+          outline: 1px solid #2455a4;
+          outline-offset: -7px;
+          line-height: 1.35;
+        }
+
+        .volamaso-stamp strong {
+          font-size: 17px;
+          letter-spacing: 1px;
+        }
+
+        .volamaso-stamp span {
+          font-size: 9px;
+          font-weight: bold;
+        }
+
+        @media print {
+          body { margin: 15mm; }
+          tr { page-break-inside: avoid; }
+        }
+      </style>
+    </head>
+
+    <body>
+      <div class="print-brand">
+        <img
+          class="print-logo"
+          src="https://raw.githubusercontent.com/herisondanielnosy/VOLAMASO/main/file_00000000c1108208b0277610c0f1e1c3.png"
+          alt="Logo VOLAMASO"
+        >
+        <div>
+          <h1>VOLAMASO</h1>
+          <p>Votre gestion financière simplifiée</p>
+        </div>
+      </div>
+
+      <h2>GRAND LIVRE COMPTABLE</h2>
+
+      <div class="info">
+        <strong>Date début :</strong>
+        ${escapeHtml(dateFrom || 'Toutes dates')}<br>
+
+        <strong>Date fin :</strong>
+        ${escapeHtml(dateTo || 'Toutes dates')}<br>
+
+        <strong>Compte :</strong>
+        ${selectedAccount
+          ? escapeHtml(
+              groups[selectedAccount]?.account.account_code || ''
+            ) + ' - ' +
+            escapeHtml(
+              groups[selectedAccount]?.account.account_name_mg ||
+              groups[selectedAccount]?.account.account_name_fr ||
+              groups[selectedAccount]?.account.account_name ||
+              ''
+            )
+          : 'Tous les comptes'}
+      </div>
+
+      ${tablesHtml}
+
+      <div class="totals">
+        Total Débit : ${money.format(totalDebit)} Ar<br>
+        Total Crédit : ${money.format(totalCredit)} Ar
+      </div>
+
+      <div class="document-authentication">
+        <div class="author-block">
+          <strong>Document établi par :</strong>
+          ${escapeHtml(generatedBy)}<br>
+
+          <strong>Date d'émission :</strong>
+          ${escapeHtml(generatedAt)}<br>
+
+          <strong>Document VOLAMASO</strong>
+        </div>
+
+        <div class="signature-block">
+          <strong>Signature :</strong>
+          <div class="signature-line"></div>
+
+          <div class="volamaso-stamp">
+            <strong>VOLAMASO</strong>
+            <span>GESTION FINANCIÈRE</span>
+            <span>• MAMPIKONY •</span>
+            <span>MADAGASCAR</span>
+          </div>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  printWindow.document.write(printHtml);
+  printWindow.document.close();
+
+  setTimeout(() => {
+    printWindow.focus();
+    printWindow.print();
+  }, 500);
+});
+
+list.prepend(printGrandLivreBtn);
+   
     message.textContent =
       displayed + ' mouvement(s) comptable(s) affiché(s).';
 
