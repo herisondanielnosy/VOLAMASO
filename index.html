@@ -4248,10 +4248,48 @@ rowsHtml += `
           font-weight: bold;
         }
 
-        @media print {
-          body { margin: 15mm; }
-          tr { page-break-inside: avoid; }
-        }
+        
+@media print {
+  body { margin: 15mm; }
+
+  tr { page-break-inside: avoid; }
+
+  .document-authentication {
+    margin-top: 16px;
+    gap: 12px;
+    page-break-inside: avoid;
+  }
+
+  .author-block {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+
+  .signature-block {
+    width: 160px;
+    font-size: 10px;
+  }
+
+  .signature-line {
+    height: 28px;
+    margin: 5px 0 8px;
+  }
+
+  .volamaso-stamp {
+    width: 105px;
+    height: 105px;
+    padding: 8px;
+  }
+
+  .volamaso-stamp strong {
+    font-size: 14px;
+  }
+
+  .volamaso-stamp span {
+    font-size: 7px;
+  }
+}
+
       </style>
     </head>
 
