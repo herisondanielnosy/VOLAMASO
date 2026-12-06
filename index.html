@@ -3719,6 +3719,240 @@ $('refreshJournalHistoryBtn').addEventListener(
   loadJournalHistory
 );
  
+// GRAND LIVRE : affichage des mouvements comptables
+async function loadGrandLivre() {
+  const button = $('loadGrandLivreBtn');
+  const message = $('grandLivreMessage');
+  const list = $('grandLivreList');
+
+  if (!currentUser) {
+    message.textContent = 'Utilisateur non connecté.';
+    return;
+  }
+
+  const dateFrom = $('grandLivreDateFrom').value;
+  const dateTo = $('grandLivreDateTo').value;
+  const selectedAccount = $('grandLivreAccount').value;
+
+  if (dateFrom && dateTo && dateFrom > dateTo) {
+    message.textContent =
+      'La date début doit être antérieure à la date fin.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Chargement du Grand Livre...';
+  list.innerHTML = '';
+
+  try {
+    let entriesQuery = supabase
+      .from('journal_entries')
+      .select('id, entry_date, reference, description, status')
+      .eq('user_id', currentUser.id)
+      .eq('status', 'posted')
+      .order('entry_date', { ascending: true });
+
+    if (dateTo) {
+      entriesQuery = entriesQuery.lte('entry_date', dateTo);
+    }
+
+    const { data: entries, error: entriesError } =
+      await entriesQuery;
+
+    if (entriesError) throw entriesError;
+
+    if (!entries || entries.length === 0) {
+      list.innerHTML =
+        '<p class="empty">Aucune écriture validée trouvée.</p>';
+      message.textContent = 'Aucun mouvement comptable.';
+      return;
+    }
+
+    const entryIds = entries.map(entry => entry.id);
+
+    const { data: lines, error: linesError } = await supabase
+      .from('journal_lines')
+      .select('entry_id, account_id, line_number, description, debit, credit')
+      .eq('user_id', currentUser.id)
+      .in('entry_id', entryIds);
+
+    if (linesError) throw linesError;
+
+    let filteredLines = lines || [];
+
+    if (selectedAccount) {
+      filteredLines = filteredLines.filter(
+        line => line.account_id === selectedAccount
+      );
+    }
+
+    const accountIds = [
+      ...new Set(filteredLines.map(line => line.account_id))
+    ];
+
+    if (accountIds.length === 0) {
+      list.innerHTML =
+        '<p class="empty">Aucun mouvement pour ce compte.</p>';
+      message.textContent = 'Aucun mouvement comptable.';
+      return;
+    }
+
+    const { data: accounts, error: accountsError } = await supabase
+      .from('accounting_accounts')
+      .select('id, account_code, account_name, account_name_fr, account_name_mg, normal_balance')
+      .eq('user_id', currentUser.id)
+      .in('id', accountIds);
+
+    if (accountsError) throw accountsError;
+
+    const accountMap = {};
+    (accounts || []).forEach(account => {
+      accountMap[account.id] = account;
+    });
+
+    const entryMap = {};
+    entries.forEach(entry => {
+      entryMap[entry.id] = entry;
+    });
+
+    const groups = {};
+
+    filteredLines.forEach(line => {
+      const entry = entryMap[line.entry_id];
+      if (!entry) return;
+
+      const account = accountMap[line.account_id];
+      if (!account) return;
+
+      if (!groups[line.account_id]) {
+        groups[line.account_id] = {
+          account,
+          lines: [],
+          balance: 0
+        };
+      }
+
+      const debit = Number(line.debit || 0);
+      const credit = Number(line.credit || 0);
+      const isDebit =
+        String(account.normal_balance || 'debit')
+          .toLowerCase().startsWith('d');
+
+      groups[line.account_id].balance +=
+        isDebit ? debit - credit : credit - debit;
+
+      if (!dateFrom || entry.entry_date >= dateFrom) {
+        groups[line.account_id].lines.push({
+          entry,
+          line,
+          debit,
+          credit,
+          balance: groups[line.account_id].balance
+        });
+      }
+    });
+
+    const money = new Intl.NumberFormat('fr-FR');
+    const escapeHtml = value =>
+      String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[char]);
+
+    let html = '';
+    let displayed = 0;
+
+    Object.values(groups)
+      .sort((a, b) =>
+        String(a.account.account_code)
+          .localeCompare(String(b.account.account_code))
+      )
+      .forEach(group => {
+        const account = group.account;
+        const accountName =
+          account.account_name_mg ||
+          account.account_name_fr ||
+          account.account_name ||
+          '';
+
+        if (group.lines.length === 0) return;
+
+        displayed += group.lines.length;
+
+        html += `
+          <div class="section">
+            <h3>
+              ${escapeHtml(account.account_code)} -
+              ${escapeHtml(accountName)}
+            </h3>
+
+            <div style="overflow-x:auto">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Référence</th>
+                    <th>Libellé</th>
+                    <th>Débit</th>
+                    <th>Crédit</th>
+                    <th>Solde</th>
+                  </tr>
+                </thead>
+                <tbody>
+        `;
+
+        group.lines.forEach(item => {
+          html += `
+            <tr>
+              <td>${escapeHtml(item.entry.entry_date)}</td>
+              <td>${escapeHtml(item.entry.reference || '')}</td>
+              <td>${escapeHtml(
+                item.line.description ||
+                item.entry.description ||
+                ''
+              )}</td>
+              <td>${money.format(item.debit)} Ar</td>
+              <td>${money.format(item.credit)} Ar</td>
+              <td>${money.format(item.balance)} Ar</td>
+            </tr>
+          `;
+        });
+
+        html += `
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      });
+
+    if (displayed === 0) {
+      list.innerHTML =
+        '<p class="empty">Aucun mouvement dans cette période.</p>';
+      message.textContent = 'Aucun mouvement comptable.';
+      return;
+    }
+
+    list.innerHTML = html;
+    message.textContent =
+      displayed + ' mouvement(s) comptable(s) affiché(s).';
+
+  } catch (error) {
+    console.error('Erreur Grand Livre:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$('loadGrandLivreBtn').addEventListener(
+  'click',
+  loadGrandLivre
+);
+              
 $('logoutBtn').addEventListener('click',async() => {
   try {
     const {error} = await supabase.auth.signOut();
