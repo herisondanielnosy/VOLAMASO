@@ -977,6 +977,45 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
  
 </section>
 
+<section class="section hidden" id="grandLivreContent">
+  <h2>📚 Grand Livre comptable</h2>
+
+  <p class="smallnote">
+    Consultation des mouvements comptables par compte.
+  </p>
+
+  <div class="grid2">
+    <div class="field">
+      <label for="grandLivreDateFrom">Date début</label>
+      <input type="date" id="grandLivreDateFrom">
+    </div>
+
+    <div class="field">
+      <label for="grandLivreDateTo">Date fin</label>
+      <input type="date" id="grandLivreDateTo">
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="grandLivreAccount">Choisir un compte</label>
+    <select id="grandLivreAccount">
+      <option value="">Tous les comptes</option>
+    </select>
+  </div>
+
+  <button type="button" class="primary full" id="loadGrandLivreBtn">
+    🔍 Afficher le Grand Livre
+  </button>
+
+  <p id="grandLivreMessage" class="message"></p>
+
+  <div id="grandLivreList">
+    <p class="empty">
+      Sélectionnez les critères puis affichez le Grand Livre.
+    </p>
+  </div>
+</section>
+ 
 </section>
 </main>
 
