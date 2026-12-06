@@ -3972,35 +3972,40 @@ async function loadGrandLivre() {
 
             <div style="overflow-x:auto">
               <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Référence</th>
-                    <th>Libellé</th>
-                    <th>Débit</th>
-                    <th>Crédit</th>
-                    <th>Solde</th>
-                  </tr>
+
+<tr>
+  <th>Date</th>
+  <th>Référence</th>
+  <th>Libellé</th>
+  <th>Débit</th>
+  <th>Crédit</th>
+  <th>Solde débiteur</th>
+  <th>Solde créditeur</th>
+</tr>
+
                 </thead>
                 <tbody>
         `;
 
-        group.lines.forEach(item => {
-          html += `
-            <tr>
-              <td>${escapeHtml(item.entry.entry_date)}</td>
-              <td>${escapeHtml(item.entry.reference || '')}</td>
-              <td>${escapeHtml(
-                item.line.description ||
-                item.entry.description ||
-                ''
-              )}</td>
-              <td>${money.format(item.debit)} Ar</td>
-              <td>${money.format(item.credit)} Ar</td>
-              <td>${money.format(item.balance)} Ar</td>
-            </tr>
-          `;
-        });
+        
+group.lines.forEach(item => {
+  html += `
+    <tr>
+      <td>${escapeHtml(item.entry.entry_date)}</td>
+      <td>${escapeHtml(item.entry.reference || '')}</td>
+      <td>${escapeHtml(
+        item.line.description ||
+        item.entry.description ||
+        ''
+      )}</td>
+      <td>${money.format(item.debit)} Ar</td>
+      <td>${money.format(item.credit)} Ar</td>
+      <td>${money.format(item.balanceDebit)} Ar</td>
+      <td>${money.format(item.balanceCredit)} Ar</td>
+    </tr>
+  `;
+});
+       
 
         html += `
                 </tbody>
