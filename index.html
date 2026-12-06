@@ -4066,20 +4066,23 @@ printGrandLivreBtn.addEventListener('click', () => {
       totalDebit += item.debit;
       totalCredit += item.credit;
 
-      rowsHtml += `
-        <tr>
-          <td>${escapeHtml(item.entry.entry_date)}</td>
-          <td>${escapeHtml(item.entry.reference || '')}</td>
-          <td>${escapeHtml(
-            item.line.description ||
-            item.entry.description ||
-            ''
-          )}</td>
-          <td class="number">${money.format(item.debit)} Ar</td>
-          <td class="number">${money.format(item.credit)} Ar</td>
-          <td class="number">${money.format(item.balance)} Ar</td>
-        </tr>
-      `;
+      
+rowsHtml += `
+  <tr>
+    <td>${escapeHtml(item.entry.entry_date)}</td>
+    <td>${escapeHtml(item.entry.reference || '')}</td>
+    <td>${escapeHtml(
+      item.line.description ||
+      item.entry.description ||
+      ''
+    )}</td>
+    <td class="number">${money.format(item.debit)} Ar</td>
+    <td class="number">${money.format(item.credit)} Ar</td>
+    <td class="number">${money.format(item.balanceDebit)} Ar</td>
+    <td class="number">${money.format(item.balanceCredit)} Ar</td>
+  </tr>
+`;
+     
     });
 
     tablesHtml += `
@@ -4088,19 +4091,22 @@ printGrandLivreBtn.addEventListener('click', () => {
         ${escapeHtml(accountName)}
       </h3>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Référence</th>
-            <th>Libellé</th>
-            <th>Débit</th>
-            <th>Crédit</th>
-            <th>Solde</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
+      
+<table>
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th>Référence</th>
+      <th>Libellé</th>
+      <th>Débit</th>
+      <th>Crédit</th>
+      <th>Solde débiteur</th>
+      <th>Solde créditeur</th>
+    </tr>
+  </thead>
+  <tbody>${rowsHtml}</tbody>
+</table>
+
     `;
   });
 
