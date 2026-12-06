@@ -2921,6 +2921,25 @@ async function loadJournalAccounts() {
   });
 
   message.textContent = data.length + ' comptes chargés.';
+   // GRAND LIVRE : remplir la liste des comptes
+  const grandLivreSelect = $('grandLivreAccount');
+
+  if (grandLivreSelect) {
+    grandLivreSelect.innerHTML =
+      '<option value="">Tous les comptes</option>';
+
+    (data || []).forEach(account => {
+      const option = document.createElement('option');
+      option.value = account.id;
+      option.textContent =
+        account.account_code + ' - ' +
+        (account.account_name_mg ||
+         account.account_name_fr ||
+         account.account_name);
+
+      grandLivreSelect.appendChild(option);
+    });
+  }
 }
 
 // Charger les comptes à l'ouverture de la Comptabilité
