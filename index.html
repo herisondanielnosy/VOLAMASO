@@ -2876,8 +2876,10 @@ document.querySelectorAll('[data-accounting-page]').forEach(button => {
       journal.classList.remove('hidden');
       grandLivre.classList.add('hidden');
     } else if (page === 'grandLivre') {
-      journal.classList.add('hidden');
-      grandLivre.classList.remove('hidden');
+  journal.classList.add('hidden');
+  grandLivre.classList.remove('hidden');
+
+  loadJournalAccounts();
     }
   });
 });
