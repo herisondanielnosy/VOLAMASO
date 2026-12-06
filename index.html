@@ -188,6 +188,85 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 #journalHistoryList .data-table tbody tr:hover {
   background: #e8f5ef;
 }
+ 
+/* CADRE PROFESSIONNEL DU GRAND LIVRE */
+#grandLivreList {
+  width: 100%;
+  margin-top: 18px;
+  overflow: hidden;
+}
+
+#grandLivreList > .section {
+  background: #ffffff;
+  border: 2px solid #172b49;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 18px 0;
+  box-shadow: 0 4px 12px rgba(16, 39, 71, 0.08);
+}
+
+#grandLivreList h3 {
+  background: #edf2f7;
+  color: #102747;
+  border-left: 5px solid #167b65;
+  border-radius: 8px;
+  padding: 13px 12px;
+  margin: 0 0 14px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* CADRE AUTOUR DU TABLEAU */
+#grandLivreList .section > div[style*="overflow-x"] {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #172b49;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+/* TABLEAU */
+#grandLivreList .data-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: #ffffff;
+  font-size: 13px;
+}
+
+#grandLivreList .data-table th {
+  background: #172b49;
+  color: #ffffff;
+  font-weight: bold;
+  padding: 14px 10px;
+  text-align: center;
+  white-space: nowrap;
+  border-right: 1px solid #ffffff;
+}
+
+#grandLivreList .data-table td {
+  padding: 13px 10px;
+  text-align: center;
+  color: #26364a;
+  border-bottom: 1px solid #dce3eb;
+  border-right: 1px solid #dce3eb;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+#grandLivreList .data-table tbody tr:nth-child(even) {
+  background: #f1f5f9;
+}
+
+#grandLivreList .data-table tbody tr:hover {
+  background: #e5f4ef;
+}
+
+#grandLivreList .data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+ 
 </style>
 </head>
 <body>
