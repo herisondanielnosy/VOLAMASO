@@ -2864,6 +2864,23 @@ $('saveOperatorCodeBtn').addEventListener('click', async () => {
 // Charger le code à l'ouverture de la Comptabilité
 $('openAccountingBtn').addEventListener('click', loadOperatorCode);
  
+// NAVIGATION JOURNAL / GRAND LIVRE
+document.querySelectorAll('[data-accounting-page]').forEach(button => {
+  button.addEventListener('click', () => {
+    const page = button.dataset.accountingPage;
+
+    const journal = document.getElementById('accountingContent');
+    const grandLivre = document.getElementById('grandLivreContent');
+
+    if (page === 'journal') {
+      journal.classList.remove('hidden');
+      grandLivre.classList.add('hidden');
+    } else if (page === 'grandLivre') {
+      journal.classList.add('hidden');
+      grandLivre.classList.remove('hidden');
+    }
+  });
+});
  
 // JOURNAL : chargement des comptes
 async function loadJournalAccounts() {
