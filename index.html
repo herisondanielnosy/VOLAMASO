@@ -3911,24 +3911,26 @@ async function loadGrandLivre() {
         };
       }
 
+      
       const debit = Number(line.debit || 0);
       const credit = Number(line.credit || 0);
-      const isDebit =
-        String(account.normal_balance || 'debit')
-          .toLowerCase().startsWith('d');
 
-      groups[line.account_id].balance +=
-        isDebit ? debit - credit : credit - debit;
+      groups[line.account_id].balance += debit - credit;
 
       if (!dateFrom || entry.entry_date >= dateFrom) {
+        const balance = groups[line.account_id].balance;
+
         groups[line.account_id].lines.push({
           entry,
           line,
           debit,
           credit,
-          balance: groups[line.account_id].balance
+          balance,
+          balanceDebit: Math.max(balance, 0),
+          balanceCredit: Math.max(-balance, 0)
         });
       }
+     
     });
 
     const money = new Intl.NumberFormat('fr-FR');
