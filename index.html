@@ -1530,22 +1530,6 @@ $('updatePasswordBtn').addEventListener('click', async () => {
     button.disabled = false;
   }
 });
-
-    if (error) throw error;
-
-    await supabase.auth.signOut();
-    showLogin();
-    $('newPassword').value = '';
-    $('confirmPassword').value = '';
-
-    setMessage('authMessage', 'Mot de passe modifié avec succès. Connectez-vous.');
-    setStatus('Nouveau mot de passe enregistré.');
-  } catch (error) {
-    setMessage('resetPasswordMessage', 'Erreur : ' + error.message, true);
-  } finally {
-    button.disabled = false;
-  }
-});
   
 function showDashboardShell(user) {
   currentUser = user;
