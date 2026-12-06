@@ -436,6 +436,24 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
       placeholder="Répétez le mot de passe" autocomplete="new-password">
   </div>
 
+<div id="recoveryMfaArea" class="hidden">
+  <p>
+    🔐 Ampidiro ny kaody 6 isa avy amin'ny Google Authenticator.
+  </p>
+
+  <div class="field">
+    <label for="recoveryMfaCode">Code Google Authenticator</label>
+    <input
+      id="recoveryMfaCode"
+      type="text"
+      inputmode="numeric"
+      maxlength="6"
+      placeholder="000000"
+      autocomplete="one-time-code"
+    >
+  </div>
+</div>
+ 
   <button class="full add" id="updatePasswordBtn">
     Enregistrer le nouveau mot de passe
   </button>
@@ -1389,12 +1407,16 @@ function setMessage(id, message, isError=false) {
   $('authSection').classList.remove('hidden');
 }
 
+
 function showPasswordRecovery() {
   currentUser = null;
   $('authSection').classList.add('hidden');
   $('dashboard').classList.add('hidden');
   $('resetPasswordSection').classList.remove('hidden');
+  $('recoveryMfaArea').classList.remove('hidden');
+  $('recoveryMfaCode').value = '';
 }
+ 
   $('forgotPasswordBtn').addEventListener('click', () => {
   $('forgotPasswordArea').classList.toggle('hidden');
   $('recoveryEmail').value = $('loginEmail').value.trim();
@@ -1427,9 +1449,11 @@ $('sendRecoveryBtn').addEventListener('click', async () => {
     button.disabled = false;
   }
 });
+
 $('updatePasswordBtn').addEventListener('click', async () => {
   const password = $('newPassword').value;
   const confirmPassword = $('confirmPassword').value;
+  const code = $('recoveryMfaCode')?.value.trim() || '';
 
   if (!password || !confirmPassword) {
     return setMessage('resetPasswordMessage', 'Remplissez les deux champs.', true);
@@ -1447,9 +1471,65 @@ $('updatePasswordBtn').addEventListener('click', async () => {
   button.disabled = true;
 
   try {
+    const { data: assurance, error: assuranceError } =
+      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+    if (assuranceError) throw assuranceError;
+
+    if (assurance.currentLevel !== 'aal2') {
+      if (!/^\d{6}$/.test(code)) {
+        throw new Error('Ampidiro ny kaody Google Authenticator 6 isa.');
+      }
+
+      const { data: factors, error: factorsError } =
+        await supabase.auth.mfa.listFactors();
+
+      if (factorsError) throw factorsError;
+
+      const factor = factors.totp?.find(f => f.status === 'verified');
+
+      if (!factor) {
+        throw new Error('Tsy nahitana Google Authenticator voamarina.');
+      }
+
+      const { data: challenge, error: challengeError } =
+        await supabase.auth.mfa.challenge({
+          factorId: factor.id
+        });
+
+      if (challengeError) throw challengeError;
+
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: factor.id,
+        challengeId: challenge.id,
+        code: code
+      });
+
+      if (verifyError) throw verifyError;
+    }
+
     const { error } = await supabase.auth.updateUser({
       password: password
     });
+
+    if (error) throw error;
+
+    await supabase.auth.signOut();
+    showLogin();
+
+    $('newPassword').value = '';
+    $('confirmPassword').value = '';
+    if ($('recoveryMfaCode')) $('recoveryMfaCode').value = '';
+
+    setMessage('authMessage', 'Mot de passe modifié avec succès. Connectez-vous.');
+    setStatus('Nouveau mot de passe enregistré.');
+
+  } catch (error) {
+    setMessage('resetPasswordMessage', 'Erreur : ' + error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
 
     if (error) throw error;
 
