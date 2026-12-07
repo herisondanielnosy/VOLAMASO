@@ -4832,7 +4832,87 @@ $('loadBalanceBtn').addEventListener(
   loadBalance
 );
  
-              
+// ======================================
+// BILAN COMPTABLE
+// ======================================
+async function loadBilan() {
+  const button = $('loadBilanBtn');
+  const message = $('bilanMessage');
+  const list = $('bilanList');
+
+  if (!currentUser) {
+    message.textContent = 'Utilisateur non connecté.';
+    return;
+  }
+
+  const bilanDate = $('bilanDate').value;
+
+  if (!bilanDate) {
+    message.textContent = 'Veuillez choisir la date du Bilan.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Chargement des données comptables...';
+  list.innerHTML = '';
+
+  try {
+    const { data: entries, error: entriesError } = await supabase
+      .from('journal_entries')
+      .select('id, entry_date, status')
+      .eq('user_id', currentUser.id)
+      .eq('status', 'posted')
+      .lte('entry_date', bilanDate);
+
+    if (entriesError) throw entriesError;
+
+    if (!entries || entries.length === 0) {
+      list.innerHTML =
+        '<p class="empty">Aucune écriture validée à cette date.</p>';
+      message.textContent = 'Aucune donnée comptable.';
+      return;
+    }
+
+    const entryIds = entries.map(entry => entry.id);
+
+    const { data: lines, error: linesError } = await supabase
+      .from('journal_lines')
+      .select('entry_id, account_id, debit, credit')
+      .eq('user_id', currentUser.id)
+      .in('entry_id', entryIds);
+
+    if (linesError) throw linesError;
+
+    const accountIds = [
+      ...new Set((lines || []).map(line => line.account_id))
+    ];
+
+    const { data: accounts, error: accountsError } = await supabase
+      .from('accounting_accounts')
+      .select('id, account_code, account_name, account_name_fr, account_name_mg, normal_balance')
+      .eq('user_id', currentUser.id)
+      .in('id', accountIds);
+
+    if (accountsError) throw accountsError;
+
+    message.textContent =
+      (accounts || []).length + ' compte(s) récupéré(s).';
+
+    list.innerHTML =
+      '<p class="empty">Données récupérées. Prochaine étape : classement ACTIF et PASSIF.</p>';
+
+  } catch (error) {
+    console.error('Erreur Bilan:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+ $('loadBilanBtn').addEventListener(
+  'click',
+  loadBilan
+);
+ 
 $('logoutBtn').addEventListener('click',async() => {
   try {
     const {error} = await supabase.auth.signOut();
