@@ -4431,10 +4431,213 @@ list.prepend(printGrandLivreBtn);
   }
 }
 
-$('loadGrandLivreBtn').addEventListener(
+
+// ======================================
+// BALANCE COMPTABLE
+// ======================================
+async function loadBalance() {
+  const button = $('loadBalanceBtn');
+  const message = $('balanceMessage');
+  const list = $('balanceList');
+
+  if (!currentUser) {
+    message.textContent = 'Utilisateur non connecté.';
+    return;
+  }
+
+  const dateFrom = $('balanceDateFrom').value;
+  const dateTo = $('balanceDateTo').value;
+
+  if (dateFrom && dateTo && dateFrom > dateTo) {
+    message.textContent =
+      'La date début doit être antérieure à la date fin.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Chargement de la Balance...';
+  list.innerHTML = '';
+
+  try {
+    let query = supabase
+      .from('journal_entries')
+      .select('id, entry_date, status')
+      .eq('user_id', currentUser.id)
+      .eq('status', 'posted')
+      .order('entry_date', { ascending: true });
+
+    if (dateTo) {
+      query = query.lte('entry_date', dateTo);
+    }
+
+    const { data: entries, error: entriesError } = await query;
+
+    if (entriesError) throw entriesError;
+
+    if (!entries || entries.length === 0) {
+      list.innerHTML =
+        '<p class="empty">Aucune écriture validée trouvée.</p>';
+      message.textContent = 'Aucune opération comptable.';
+      return;
+    }
+
+    const entryIds = entries.map(entry => entry.id);
+
+    const { data: lines, error: linesError } = await supabase
+      .from('journal_lines')
+      .select('entry_id, account_id, debit, credit')
+      .eq('user_id', currentUser.id)
+      .in('entry_id', entryIds);
+
+    if (linesError) throw linesError;
+
+    const { data: accounts, error: accountsError } = await supabase
+      .from('accounting_accounts')
+      .select('id, account_code, account_name, account_name_fr, account_name_mg')
+      .eq('user_id', currentUser.id)
+      .order('account_code');
+
+    if (accountsError) throw accountsError;
+
+    const entryMap = {};
+    entries.forEach(entry => {
+      entryMap[entry.id] = entry;
+    });
+
+    const groups = {};
+
+    (accounts || []).forEach(account => {
+      groups[account.id] = {
+        account,
+        debit: 0,
+        credit: 0,
+        balance: 0
+      };
+    });
+
+    (lines || []).forEach(line => {
+      const entry = entryMap[line.entry_id];
+      const group = groups[line.account_id];
+
+      if (!entry || !group) return;
+
+      const debit = Number(line.debit || 0);
+      const credit = Number(line.credit || 0);
+
+      group.balance += debit - credit;
+
+      if (!dateFrom || entry.entry_date >= dateFrom) {
+        group.debit += debit;
+        group.credit += credit;
+      }
+    });
+
+    const money = new Intl.NumberFormat('fr-FR');
+    const escapeHtml = value =>
+      String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[char]);
+
+    let html = `
+      <div style="overflow-x:auto">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Compte</th>
+              <th>Total Débit</th>
+              <th>Total Crédit</th>
+              <th>Solde débiteur</th>
+              <th>Solde créditeur</th>
+            </tr>
+          </thead>
+          <tbody>
+    `;
+
+    let totalDebit = 0;
+    let totalCredit = 0;
+    let totalBalanceDebit = 0;
+    let totalBalanceCredit = 0;
+    let count = 0;
+
+    Object.values(groups).forEach(group => {
+      const account = group.account;
+      const balanceDebit = Math.max(group.balance, 0);
+      const balanceCredit = Math.max(-group.balance, 0);
+
+      if (
+        group.debit === 0 &&
+        group.credit === 0 &&
+        group.balance === 0
+      ) return;
+
+      const name =
+        account.account_name_mg ||
+        account.account_name_fr ||
+        account.account_name ||
+        '';
+
+      totalDebit += group.debit;
+      totalCredit += group.credit;
+      totalBalanceDebit += balanceDebit;
+      totalBalanceCredit += balanceCredit;
+      count++;
+
+      html += `
+        <tr>
+          <td>
+            ${escapeHtml(account.account_code)} -
+            ${escapeHtml(name)}
+          </td>
+          <td>${money.format(group.debit)} Ar</td>
+          <td>${money.format(group.credit)} Ar</td>
+          <td>${money.format(balanceDebit)} Ar</td>
+          <td>${money.format(balanceCredit)} Ar</td>
+        </tr>
+      `;
+    });
+
+    html += `
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>TOTAUX</th>
+              <th>${money.format(totalDebit)} Ar</th>
+              <th>${money.format(totalCredit)} Ar</th>
+              <th>${money.format(totalBalanceDebit)} Ar</th>
+              <th>${money.format(totalBalanceCredit)} Ar</th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    `;
+
+    if (count === 0) {
+      list.innerHTML =
+        '<p class="empty">Aucun mouvement comptable dans cette période.</p>';
+    } else {
+      list.innerHTML = html;
+    }
+
+    message.textContent =
+      count + ' compte(s) affiché(s).';
+
+  } catch (error) {
+    console.error('Erreur Balance:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$('loadBalanceBtn').addEventListener(
   'click',
-  loadGrandLivre
+  loadBalance
 );
+ 
               
 $('logoutBtn').addEventListener('click',async() => {
   try {
