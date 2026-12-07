@@ -2976,21 +2976,26 @@ $('saveOperatorCodeBtn').addEventListener('click', async () => {
 $('openAccountingBtn').addEventListener('click', loadOperatorCode);
  
 // NAVIGATION JOURNAL / GRAND LIVRE
+// NAVIGATION JOURNAL / GRAND LIVRE / BALANCE
 document.querySelectorAll('[data-accounting-page]').forEach(button => {
   button.addEventListener('click', () => {
     const page = button.dataset.accountingPage;
 
     const journal = document.getElementById('accountingContent');
     const grandLivre = document.getElementById('grandLivreContent');
+    const balance = document.getElementById('balanceContent');
+
+    journal.classList.add('hidden');
+    grandLivre.classList.add('hidden');
+    balance.classList.add('hidden');
 
     if (page === 'journal') {
       journal.classList.remove('hidden');
-      grandLivre.classList.add('hidden');
     } else if (page === 'grandLivre') {
-  journal.classList.add('hidden');
-  grandLivre.classList.remove('hidden');
-
-  loadJournalAccounts();
+      grandLivre.classList.remove('hidden');
+      loadJournalAccounts();
+    } else if (page === 'balance') {
+      balance.classList.remove('hidden');
     }
   });
 });
