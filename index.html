@@ -4670,6 +4670,123 @@ async function loadBalance() {
     message.textContent =
       count + ' compte(s) affiché(s).';
 
+    // EXPORT PDF DE LA BALANCE
+    const oldPdfButton = $('exportBalancePdfBtn');
+    if (oldPdfButton) oldPdfButton.remove();
+
+    if (count > 0) {
+      const exportBalancePdfBtn = document.createElement('button');
+      exportBalancePdfBtn.id = 'exportBalancePdfBtn';
+      exportBalancePdfBtn.type = 'button';
+      exportBalancePdfBtn.className = 'primary full';
+      exportBalancePdfBtn.style.marginTop = '15px';
+      exportBalancePdfBtn.textContent = '📄 Exporter la Balance en PDF';
+
+      exportBalancePdfBtn.addEventListener('click', () => {
+        const table = list.querySelector('table');
+        if (!table) {
+          alert('Aucun tableau à exporter.');
+          return;
+        }
+
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+          alert('Autorisez les fenêtres pop-up pour exporter le PDF.');
+          return;
+        }
+
+        const logo = 'https://raw.githubusercontent.com/herisondanielnosy/VOLAMASO/main/file_00000000c1108208b0277610c0f1e1c3.png';
+
+        printWindow.document.write(`
+          <!DOCTYPE html>
+          <html lang="fr">
+          <head>
+            <meta charset="UTF-8">
+            <title>Balance comptable - VOLAMASO</title>
+            <style>
+              @page { size: A4 landscape; margin: 15mm; }
+              body {
+                font-family: Arial, sans-serif;
+                color: #172b49;
+                font-size: 11px;
+              }
+              .header {
+                display: flex;
+                align-items: center;
+                gap: 15px;
+                border-bottom: 3px solid #167b65;
+                padding-bottom: 12px;
+              }
+              .header img { width: 65px; height: 65px; object-fit: contain; }
+              h1 { margin: 0; font-size: 23px; }
+              h2 { text-align: center; margin: 22px 0 8px; }
+              .dates { text-align: center; margin-bottom: 18px; }
+              table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 15px;
+              }
+              th, td {
+                border: 1px solid #172b49;
+                padding: 9px 7px;
+                text-align: center;
+              }
+              thead th {
+                background: #172b49;
+                color: white;
+              }
+              tfoot th {
+                background: #edf2f7;
+                color: #102747;
+              }
+              tr { page-break-inside: avoid; }
+              .footer {
+                margin-top: 30px;
+                text-align: center;
+                font-size: 10px;
+                border-top: 1px solid #aaa;
+                padding-top: 10px;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="header">
+              <img src="${logo}" alt="VOLAMASO">
+              <div>
+                <h1>VOLAMASO</h1>
+                <div>Votre gestion financière simplifiée</div>
+                <div>MAMPIKONY - MADAGASCAR</div>
+              </div>
+            </div>
+
+            <h2>BALANCE COMPTABLE</h2>
+
+            <div class="dates">
+              Période : ${$('balanceDateFrom').value || 'Début'} 
+              au ${$('balanceDateTo').value || "Aujourd'hui"}
+            </div>
+
+            ${table.outerHTML}
+
+            <div class="footer">
+              Document généré automatiquement par VOLAMASO
+              <br>
+              Date d'édition : ${new Date().toLocaleDateString('fr-FR')}
+            </div>
+          </body>
+          </html>
+        `);
+
+        printWindow.document.close();
+        printWindow.onload = () => {
+          printWindow.focus();
+          printWindow.print();
+        };
+      });
+
+      list.prepend(exportBalancePdfBtn);
+    }
+   
   } catch (error) {
     console.error('Erreur Balance:', error);
     message.textContent = 'Erreur : ' + error.message;
