@@ -4835,6 +4835,9 @@ $('loadBalanceBtn').addEventListener(
 // ======================================
 // BILAN COMPTABLE
 // ======================================
+// ======================================
+// BILAN COMPTABLE - ACTIF / PASSIF
+// ======================================
 async function loadBilan() {
   const button = $('loadBilanBtn');
   const message = $('bilanMessage');
@@ -4853,13 +4856,14 @@ async function loadBilan() {
   }
 
   button.disabled = true;
-  message.textContent = 'Chargement des données comptables...';
+  message.textContent = 'Calcul du Bilan comptable...';
   list.innerHTML = '';
 
   try {
+    // 1. Récupération des écritures validées
     const { data: entries, error: entriesError } = await supabase
       .from('journal_entries')
-      .select('id, entry_date, status')
+      .select('id')
       .eq('user_id', currentUser.id)
       .eq('status', 'posted')
       .lte('entry_date', bilanDate);
@@ -4875,6 +4879,7 @@ async function loadBilan() {
 
     const entryIds = entries.map(entry => entry.id);
 
+    // 2. Récupération des lignes comptables
     const { data: lines, error: linesError } = await supabase
       .from('journal_lines')
       .select('entry_id, account_id, debit, credit')
@@ -4883,23 +4888,315 @@ async function loadBilan() {
 
     if (linesError) throw linesError;
 
+    if (!lines || lines.length === 0) {
+      throw new Error('Aucune ligne comptable trouvée.');
+    }
+
+    // 3. Récupération des comptes
     const accountIds = [
-      ...new Set((lines || []).map(line => line.account_id))
+      ...new Set(lines.map(line => line.account_id))
     ];
 
     const { data: accounts, error: accountsError } = await supabase
       .from('accounting_accounts')
-      .select('id, account_code, account_name, account_name_fr, account_name_mg, normal_balance')
+      .select(
+        'id, account_code, account_name, account_name_fr, account_name_mg, normal_balance'
+      )
       .eq('user_id', currentUser.id)
       .in('id', accountIds);
 
     if (accountsError) throw accountsError;
 
-    message.textContent =
-      (accounts || []).length + ' compte(s) récupéré(s).';
+    const accountMap = new Map(
+      (accounts || []).map(account => [account.id, account])
+    );
 
-    list.innerHTML =
-      '<p class="empty">Données récupérées. Prochaine étape : classement ACTIF et PASSIF.</p>';
+    // 4. Calcul des soldes par compte
+    const balances = new Map();
+
+    lines.forEach(line => {
+      const account = accountMap.get(line.account_id);
+      if (!account) return;
+
+      const code = String(account.account_code || '').trim();
+      const debit = Number(line.debit || 0);
+      const credit = Number(line.credit || 0);
+
+      if (!balances.has(account.id)) {
+        balances.set(account.id, {
+          account,
+          debit: 0,
+          credit: 0
+        });
+      }
+
+      const item = balances.get(account.id);
+      item.debit += debit;
+      item.credit += credit;
+    });
+
+    const actif = [];
+    const passif = [];
+    const capitaux = [];
+    const anomalies = [];
+
+    let totalActif = 0;
+    let totalPassif = 0;
+    let totalCapitaux = 0;
+
+    const addItem = (target, item, amount) => {
+      if (amount <= 0.000001) return;
+      target.push({
+        code: item.account.account_code,
+        name:
+          item.account.account_name_fr ||
+          item.account.account_name_mg ||
+          item.account.account_name ||
+          'Compte sans nom',
+        amount
+      });
+    };
+
+    // Comptes correcteurs d'actif
+    const assetContra = /^(109|119|229|269|279|28\d|29\d|391|392|393|394|395|396|397|398|491|495|496|509|519|591|594)$/;
+
+    // 5. Classement des comptes
+    for (const item of balances.values()) {
+      const account = item.account;
+      const code = String(account.account_code || '').trim();
+      const first = code.charAt(0);
+      const debitBalance = item.debit - item.credit;
+      const creditBalance = item.credit - item.debit;
+      const normal = String(account.normal_balance || '').toLowerCase();
+
+      if (!code || !/^\d+$/.test(code)) continue;
+
+      // Comptes de résultat : traités séparément
+      if (first === '6' || first === '7' ||
+          code === '120' || code === '129') {
+        continue;
+      }
+
+      // Comptes de trésorerie interne normalement soldés
+      if (/^(581|588)$/.test(code) &&
+          Math.abs(debitBalance) < 0.000001) {
+        continue;
+      }
+
+      // Classe 4 : classement selon le solde réel
+      if (first === '4') {
+        if (assetContra.test(code)) {
+          if (creditBalance > 0) {
+            addItem(actif, item, creditBalance);
+            totalActif += creditBalance;
+          } else if (debitBalance > 0) {
+            anomalies.push(code + ' : solde inhabituel.');
+          }
+        } else if (debitBalance > 0) {
+          addItem(actif, item, debitBalance);
+          totalActif += debitBalance;
+        } else if (creditBalance > 0) {
+          addItem(passif, item, creditBalance);
+          totalPassif += creditBalance;
+        }
+        continue;
+      }
+
+      // Comptes correcteurs : leur solde normal est au crédit
+      if (assetContra.test(code)) {
+        if (creditBalance > 0) {
+          addItem(actif, item, -creditBalance);
+          totalActif -= creditBalance;
+        } else if (debitBalance > 0) {
+          anomalies.push(code + ' : solde contraire à sa nature.');
+        }
+        continue;
+      }
+
+      // Classe 1 : capitaux propres et dettes
+      if (first === '1') {
+        if (debitBalance > 0) {
+          anomalies.push(code + ' : solde débiteur inhabituel.');
+        } else if (creditBalance > 0) {
+          addItem(capitaux, item, creditBalance);
+          totalCapitaux += creditBalance;
+        }
+        continue;
+      }
+
+      // Classes 2 et 3 : actifs
+      if (first === '2' || first === '3') {
+        if (debitBalance > 0) {
+          addItem(actif, item, debitBalance);
+          totalActif += debitBalance;
+        } else if (creditBalance > 0) {
+          anomalies.push(code + ' : solde créditeur inhabituel.');
+        }
+        continue;
+      }
+
+      // Classe 5 : trésorerie et dettes financières
+      if (first === '5') {
+        if (debitBalance > 0) {
+          addItem(actif, item, debitBalance);
+          totalActif += debitBalance;
+        } else if (creditBalance > 0) {
+          if (code.startsWith('519')) {
+            addItem(passif, item, creditBalance);
+            totalPassif += creditBalance;
+          } else {
+            anomalies.push(code + ' : solde créditeur à vérifier.');
+          }
+        }
+      }
+    }
+
+    // 6. Calcul du résultat à partir des classes 6 et 7
+    let totalCharges = 0;
+    let totalProduits = 0;
+    let resultReliable = true;
+
+    for (const item of balances.values()) {
+      const account = item.account;
+      const code = String(account.account_code || '').trim();
+      const first = code.charAt(0);
+      const debitBalance = item.debit - item.credit;
+      const creditBalance = item.credit - item.debit;
+      const normal = String(account.normal_balance || '').toLowerCase();
+
+      if (first !== '6' && first !== '7') continue;
+
+      if (normal === 'debit') {
+        if (creditBalance > 0.000001) {
+          anomalies.push(code + ' : solde contraire à la nature du compte.');
+          resultReliable = false;
+        }
+      } else if (normal === 'credit') {
+        if (debitBalance > 0.000001) {
+          anomalies.push(code + ' : solde contraire à la nature du compte.');
+          resultReliable = false;
+        }
+      } else {
+        anomalies.push(code + ' : nature du compte non définie.');
+        resultReliable = false;
+        continue;
+      }
+
+      if (first === '6') {
+        totalCharges += debitBalance;
+      } else {
+        totalProduits += creditBalance;
+      }
+    }
+
+    const result = totalProduits - totalCharges;
+
+    // 7. Vérification des comptes de résultat 120 et 129
+    const result120 = balances.get(
+      [...balances.keys()].find(id =>
+        String(accountMap.get(id)?.account_code) === '120'
+      )
+    );
+
+    const result129 = balances.get(
+      [...balances.keys()].find(id =>
+        String(accountMap.get(id)?.account_code) === '129'
+      )
+    );
+
+    if (result120 || result129) {
+      anomalies.push(
+        'Les comptes 120/129 doivent être vérifiés pour éviter un double comptage du résultat.'
+      );
+      resultReliable = false;
+    }
+
+    // 8. Affichage
+    const formatMoney = value =>
+      Number(value).toLocaleString('fr-FR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + ' Ar';
+
+    const renderRows = (items, emptyText) => {
+      if (!items.length) {
+        return '<p class="empty">' + emptyText + '</p>';
+      }
+
+      return `
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Compte</th>
+              <th>Libellé</th>
+              <th>Montant</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map(item => `
+              <tr>
+                <td>${item.code}</td>
+                <td>${item.name}</td>
+                <td>${formatMoney(item.amount)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    };
+
+    const resultText = resultReliable
+      ? formatMoney(result)
+      : 'Non déterminé : vérifier les anomalies';
+
+    list.innerHTML = `
+      <div class="card">
+        <h3>ACTIF</h3>
+        ${renderRows(actif, 'Aucun compte actif.')}
+        <h3>Total ACTIF : ${formatMoney(totalActif)}</h3>
+      </div>
+
+      <div class="card">
+        <h3>PASSIF</h3>
+        ${renderRows(passif, 'Aucun compte de passif.')}
+        <h3>Total PASSIF : ${formatMoney(totalPassif)}</h3>
+      </div>
+
+      <div class="card">
+        <h3>CAPITAUX PROPRES</h3>
+        ${renderRows(capitaux, 'Aucun compte de capitaux propres.')}
+        <h3>Total CAPITAUX PROPRES : ${formatMoney(totalCapitaux)}</h3>
+      </div>
+
+      <div class="card">
+        <h3>RÉSULTAT</h3>
+        <p>Produits : ${formatMoney(totalProduits)}</p>
+        <p>Charges : ${formatMoney(totalCharges)}</p>
+        <h3>${resultText}</h3>
+      </div>
+
+      ${anomalies.length ? `
+        <div class="card">
+          <h3>⚠️ Points à vérifier</h3>
+          <ul>
+            ${anomalies.map(text => `<li>${text}</li>`).join('')}
+          </ul>
+        </div>
+      ` : ''}
+
+      <div class="card">
+        <h3>Vérification du Bilan</h3>
+        <p>Total ACTIF : ${formatMoney(totalActif)}</p>
+        <p>Total PASSIF + CAPITAUX : ${formatMoney(totalPassif + totalCapitaux)}</p>
+        <p>${Math.abs(totalActif - totalPassif - totalCapitaux) < 0.01
+          ? 'Équilibre arithmétique atteint.'
+          : 'Écart constaté : vérifier les écritures et les comptes.'}</p>
+      </div>
+    `;
+
+    message.textContent =
+      'Bilan généré au ' + bilanDate +
+      ' — ' + balances.size + ' compte(s) analysé(s).';
 
   } catch (error) {
     console.error('Erreur Bilan:', error);
@@ -4908,6 +5205,8 @@ async function loadBilan() {
     button.disabled = false;
   }
 }
+ 
+ 
  $('loadBilanBtn').addEventListener(
   'click',
   loadBilan
