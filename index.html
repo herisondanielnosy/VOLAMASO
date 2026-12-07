@@ -1095,6 +1095,38 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   </div>
 </section>
  
+<section class="section hidden" id="balanceContent">
+  <h2>⚖️ Balance comptable</h2>
+
+  <p class="smallnote">
+    Vérification des mouvements et soldes de tous les comptes.
+  </p>
+
+  <div class="grid2">
+    <div class="field">
+      <label for="balanceDateFrom">Date début</label>
+      <input type="date" id="balanceDateFrom">
+    </div>
+
+    <div class="field">
+      <label for="balanceDateTo">Date fin</label>
+      <input type="date" id="balanceDateTo">
+    </div>
+  </div>
+
+  <button type="button" class="primary full" id="loadBalanceBtn">
+    🔍 Afficher / Actualiser la Balance
+  </button>
+
+  <p id="balanceMessage" class="message"></p>
+
+  <div id="balanceList">
+    <p class="empty">
+      Sélectionnez les dates puis affichez la Balance.
+    </p>
+  </div>
+</section>
+ 
 </section>
 </main>
 
