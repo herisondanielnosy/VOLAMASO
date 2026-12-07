@@ -888,8 +888,17 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
         📚 Grand Livre
       </button>
 
-      <button class="soft" type="button" data-accounting-page="balance">
-        ⚖️ Balance
+      <button
+  class="soft"
+  type="button"
+  data-accounting-page="balance"
+  onclick="
+    document.getElementById('accountingContent').classList.add('hidden');
+    document.getElementById('grandLivreContent').classList.add('hidden');
+    document.getElementById('balanceContent').classList.remove('hidden');
+  "
+>
+  ⚖️ Balance
       </button>
 
       <button class="soft" type="button" data-accounting-page="bilan">
