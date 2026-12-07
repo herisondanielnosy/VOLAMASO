@@ -267,6 +267,51 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   border-bottom: none;
 }
  
+/* TABLEAU BALANCE - CELLULES SEPAREES */
+#balanceList {
+  width: 100%;
+  margin-top: 18px;
+  overflow-x: auto;
+}
+
+#balanceList .data-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  table-layout: auto;
+  background: #ffffff;
+  font-size: 13px;
+}
+
+#balanceList .data-table th,
+#balanceList .data-table td {
+  border: 1.5px solid #172b49;
+  padding: 12px 10px;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+#balanceList .data-table th {
+  background: #172b49;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+#balanceList .data-table tbody tr:nth-child(even) {
+  background: #f1f5f9;
+}
+
+#balanceList .data-table tbody tr:hover {
+  background: #e5f4ef;
+}
+
+#balanceList .data-table tfoot th {
+  background: #edf2f7;
+  color: #102747;
+  font-weight: bold;
+}
+ 
 </style>
 </head>
 <body>
