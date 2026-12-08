@@ -4581,6 +4581,24 @@ async function loadBalance() {
       entryMap[entry.id] = entry;
     });
 
+const entryMap = {};
+entries.forEach(entry => {
+  entryMap[entry.id] = entry;
+});
+
+// FILAHARAN'NY MOUVEMENTS ARAKA NY DATY
+filteredLines.sort((a, b) => {
+  const dateA = entryMap[a.entry_id]?.entry_date || '';
+  const dateB = entryMap[b.entry_id]?.entry_date || '';
+
+  return (
+    dateA.localeCompare(dateB) ||
+    a.line_number - b.line_number
+  );
+});
+
+const groups = {};
+   
     const groups = {};
 
     (accounts || []).forEach(account => {
