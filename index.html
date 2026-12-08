@@ -4591,7 +4591,7 @@ async function loadBalance() {
     entries.forEach(entry => {
       entryMap[entry.id] = entry;
     });
-
+const groups = {};
 
     (accounts || []).forEach(account => {
       groups[account.id] = {
