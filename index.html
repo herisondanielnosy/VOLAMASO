@@ -4592,11 +4592,6 @@ async function loadBalance() {
       entryMap[entry.id] = entry;
     });
 
-const entryMap = {};
-entries.forEach(entry => {
-  entryMap[entry.id] = entry;
-});
-
 // FILAHARAN'NY MOUVEMENTS ARAKA NY DATY
 filteredLines.sort((a, b) => {
   const dateA = entryMap[a.entry_id]?.entry_date || '';
