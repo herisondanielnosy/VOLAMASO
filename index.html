@@ -4973,12 +4973,16 @@ async function loadBilan() {
 // ======================================
 
 const assetContra = new Set([
-  '109', '119',
   '229', '269', '279',
   '391', '392', '393', '394',
   '395', '396', '397', '398',
   '491', '495', '496',
   '509', '591', '594'
+]);
+
+// Comptes correcteurs des capitaux propres
+const equityContra = new Set([
+  '109', '119'
 ]);
 
 const equityCodes = new Set([
@@ -5023,7 +5027,23 @@ for (const item of balances.values()) {
     }
     continue;
   }
+  // Comptes correcteurs des capitaux propres
+  if (equityContra.has(code)) {
+    if (debitBalance > 0) {
+      capitaux.push({
+        code,
+        name: accountName,
+        amount: -debitBalance
+      });
 
+      totalCapitaux -= debitBalance;
+    } else if (creditBalance > 0) {
+      anomalies.push(
+        `${code} - ${accountName}: solde créditeur inhabituel`
+      );
+    }
+    continue;
+  }
   // Comptes correcteurs de l'actif
   if (assetContra.has(code) || code.startsWith('28') || code.startsWith('29')) {
     if (creditBalance > 0) {
