@@ -4967,100 +4967,154 @@ async function loadBilan() {
       });
     };
 
-    // Comptes correcteurs d'actif
-    const assetContra = /^(109|119|229|269|279|28\d|29\d|391|392|393|394|395|396|397|398|491|495|496|509|519|591|594)$/;
 
-    // 5. Classement des comptes
-    for (const item of balances.values()) {
-      const account = item.account;
-      const code = String(account.account_code || '').trim();
-      const first = code.charAt(0);
-      const debitBalance = item.debit - item.credit;
-      const creditBalance = item.credit - item.debit;
-      const normal = String(account.normal_balance || '').toLowerCase();
+// ======================================
+// CLASSIFICATION DES COMPTES DU BILAN
+// ======================================
 
-      if (!code || !/^\d+$/.test(code)) continue;
+const assetContra = new Set([
+  '109', '119',
+  '229', '269', '279',
+  '391', '392', '393', '394',
+  '395', '396', '397', '398',
+  '491', '495', '496',
+  '509', '591', '594'
+]);
 
-      // Comptes de résultat : traités séparément
-      if (first === '6' || first === '7' ||
-          code === '120' || code === '129') {
-        continue;
-      }
+const equityCodes = new Set([
+  '101', '104', '105', '106', '107', '108',
+  '110', '131', '132'
+]);
 
-      // Comptes de trésorerie interne normalement soldés
-      if (/^(581|588)$/.test(code) &&
-          Math.abs(debitBalance) < 0.000001) {
-        continue;
-      }
+const provisionCodes = new Set([
+  '153', '155', '156', '158'
+]);
 
-      // Classe 4 : classement selon le solde réel
-      if (first === '4') {
-        if (assetContra.test(code)) {
-          if (creditBalance > 0) {
-            addItem(actif, item, creditBalance);
-            totalActif += creditBalance;
-          } else if (debitBalance > 0) {
-            anomalies.push(code + ' : solde inhabituel.');
-          }
-        } else if (debitBalance > 0) {
-          addItem(actif, item, debitBalance);
-          totalActif += debitBalance;
-        } else if (creditBalance > 0) {
-          addItem(passif, item, creditBalance);
-          totalPassif += creditBalance;
-        }
-        continue;
-      }
+for (const item of balances.values()) {
+  const code = String(item.account_code);
+  const debitBalance = item.debit - item.credit;
+  const creditBalance = item.credit - item.debit;
+  const cls = code.charAt(0);
 
-      // Comptes correcteurs : leur solde normal est au crédit
-      if (assetContra.test(code)) {
-        if (creditBalance > 0) {
-          addItem(actif, item, -creditBalance);
-          totalActif -= creditBalance;
-        } else if (debitBalance > 0) {
-          anomalies.push(code + ' : solde contraire à sa nature.');
-        }
-        continue;
-      }
+  if (Math.abs(debitBalance) < 0.000001) continue;
 
-      // Classe 1 : capitaux propres et dettes
-      if (first === '1') {
-        if (debitBalance > 0) {
-          anomalies.push(code + ' : solde débiteur inhabituel.');
-        } else if (creditBalance > 0) {
-          addItem(capitaux, item, creditBalance);
-          totalCapitaux += creditBalance;
-        }
-        continue;
-      }
+  // Comptes de classes 6 et 7
+  if (cls === '6' || cls === '7') continue;
 
-      // Classes 2 et 3 : actifs
-      if (first === '2' || first === '3') {
-        if (debitBalance > 0) {
-          addItem(actif, item, debitBalance);
-          totalActif += debitBalance;
-        } else if (creditBalance > 0) {
-          anomalies.push(code + ' : solde créditeur inhabituel.');
-        }
-        continue;
-      }
+  // Résultat de l'exercice
+  if (code === '120' || code === '129') continue;
 
-      // Classe 5 : trésorerie et dettes financières
-      if (first === '5') {
-        if (debitBalance > 0) {
-          addItem(actif, item, debitBalance);
-          totalActif += debitBalance;
-        } else if (creditBalance > 0) {
-          if (code.startsWith('519')) {
-            addItem(passif, item, creditBalance);
-            totalPassif += creditBalance;
-          } else {
-            anomalies.push(code + ' : solde créditeur à vérifier.');
-          }
-        }
-      }
+  // Comptes de liaison
+  if (code === '181' || code === '188') {
+    if (creditBalance > 0) {
+      addItem(passif, item, creditBalance);
+      totalPassif += creditBalance;
+    } else if (debitBalance > 0) {
+      addItem(actif, item, debitBalance);
+      totalActif += debitBalance;
     }
+    continue;
+  }
 
+  // Comptes correcteurs de l'actif
+  if (assetContra.has(code) || code.startsWith('28') || code.startsWith('29')) {
+    if (creditBalance > 0) {
+      totalActif -= creditBalance;
+      anomalies.push(
+        `${code} - ${item.account_name_fr}: compte correcteur de l'actif (${creditBalance.toFixed(2)} Ar)`
+      );
+    } else if (debitBalance > 0) {
+      anomalies.push(
+        `${code} - ${item.account_name_fr}: solde débiteur inhabituel`
+      );
+    }
+    continue;
+  }
+
+  // Capitaux propres
+  if (equityCodes.has(code)) {
+    if (creditBalance > 0) {
+      addItem(capitaux, item, creditBalance);
+      totalCapitaux += creditBalance;
+    } else {
+      anomalies.push(`${code} - ${item.account_name_fr}: solde débiteur à vérifier`);
+    }
+    continue;
+  }
+
+  // Provisions
+  if (provisionCodes.has(code)) {
+    if (creditBalance > 0) {
+      addItem(passif, item, creditBalance);
+      totalPassif += creditBalance;
+    } else {
+      anomalies.push(`${code} - ${item.account_name_fr}: solde débiteur à vérifier`);
+    }
+    continue;
+  }
+
+  // Dettes financières
+  if (cls === '1' && (code.startsWith('16') || code.startsWith('17'))) {
+    if (creditBalance > 0) {
+      addItem(passif, item, creditBalance);
+      totalPassif += creditBalance;
+    } else {
+      anomalies.push(`${code} - ${item.account_name_fr}: solde débiteur à vérifier`);
+    }
+    continue;
+  }
+
+  // Autres comptes de classe 1 non classés
+  if (cls === '1') {
+    anomalies.push(`${code} - ${item.account_name_fr}: classification à vérifier`);
+    continue;
+  }
+
+  // Immobilisations et stocks
+  if (cls === '2' || cls === '3') {
+    if (debitBalance > 0) {
+      addItem(actif, item, debitBalance);
+      totalActif += debitBalance;
+    } else {
+      anomalies.push(`${code} - ${item.account_name_fr}: solde créditeur à vérifier`);
+    }
+    continue;
+  }
+
+  // Comptes de tiers
+  if (cls === '4') {
+    if (debitBalance > 0) {
+      addItem(actif, item, debitBalance);
+      totalActif += debitBalance;
+    } else if (creditBalance > 0) {
+      addItem(passif, item, creditBalance);
+      totalPassif += creditBalance;
+    }
+    continue;
+  }
+
+  // Trésorerie et concours bancaires
+  if (cls === '5') {
+    if (code === '519') {
+      if (creditBalance > 0) {
+        addItem(passif, item, creditBalance);
+        totalPassif += creditBalance;
+      } else {
+        anomalies.push(`${code} - ${item.account_name_fr}: solde débiteur à vérifier`);
+      }
+    } else if (debitBalance > 0) {
+      addItem(actif, item, debitBalance);
+      totalActif += debitBalance;
+    } else {
+      anomalies.push(`${code} - ${item.account_name_fr}: solde créditeur à vérifier`);
+    }
+    continue;
+  }
+
+  anomalies.push(`${code} - ${item.account_name_fr}: compte non classé`);
+}
+   
+   
     // 6. Calcul du résultat à partir des classes 6 et 7
     let totalCharges = 0;
     let totalProduits = 0;
