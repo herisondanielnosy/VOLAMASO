@@ -4971,9 +4971,8 @@ async function loadBilan() {
 // ======================================
 // CLASSIFICATION DES COMPTES DU BILAN
 // ======================================
-
 const assetContra = new Set([
-  '229', '269', '279',
+  '269', '279',
 '391', '392', '393', '394',
 '395', '397', '398',
   '491', '495', '496',
@@ -5040,6 +5039,18 @@ for (const item of balances.values()) {
     } else if (creditBalance > 0) {
       anomalies.push(
         `${code} - ${accountName}: solde créditeur inhabituel`
+      );
+    }
+    continue;
+  }
+   // Droits du concédant : passif
+  if (code === '229') {
+    if (creditBalance > 0) {
+      addItem(passif, item, creditBalance);
+      totalPassif += creditBalance;
+    } else {
+      anomalies.push(
+        `${code} - ${accountName}: solde débiteur à vérifier`
       );
     }
     continue;
