@@ -5197,25 +5197,110 @@ for (const item of balances.values()) {
 
     const result = totalProduits - totalCharges;
 
-    // 7. Vérification des comptes de résultat 120 et 129
-    const result120 = balances.get(
-      [...balances.keys()].find(id =>
-        String(accountMap.get(id)?.account_code) === '120'
-      )
-    );
+// 7. Vérification et intégration des comptes 120 et 129
+const result120 = balances.get(
+  [...balances.keys()].find(id =>
+    String(accountMap.get(id)?.account_code || '').trim() === '120'
+  )
+);
 
-    const result129 = balances.get(
-      [...balances.keys()].find(id =>
-        String(accountMap.get(id)?.account_code) === '129'
-      )
-    );
+const result129 = balances.get(
+  [...balances.keys()].find(id =>
+    String(accountMap.get(id)?.account_code || '').trim() === '129'
+  )
+);
 
-    if (result120 || result129) {
-      anomalies.push(
-        'Les comptes 120/129 doivent être vérifiés pour éviter un double comptage du résultat.'
-      );
-      resultReliable = false;
-    }
+// Solde créditeur du compte 120 : bénéfice
+const result120Balance = result120
+  ? result120.credit - result120.debit
+  : 0;
+
+// Solde débiteur du compte 129 : perte
+const result129Balance = result129
+  ? result129.debit - result129.credit
+  : 0;
+
+const hasResult120 =
+  Math.abs(result120Balance) > 0.000001;
+
+const hasResult129 =
+  Math.abs(result129Balance) > 0.000001;
+
+let resultForDisplay = result;
+let resultAccountUsed = false;
+
+// Les deux comptes ne doivent pas avoir simultanément
+// des soldes non nuls.
+if (hasResult120 && hasResult129) {
+  anomalies.push(
+    'Les comptes 120 et 129 présentent simultanément des soldes : vérification nécessaire.'
+  );
+  resultReliable = false;
+
+} else if (hasResult120) {
+
+  // Compte 120 : résultat bénéficiaire
+  if (result120Balance > 0) {
+    addItem(capitaux, result120, result120Balance);
+    totalCapitaux += result120Balance;
+    resultAccountUsed = true;
+  } else {
+    anomalies.push(
+      '120 - Résultat de l’exercice : solde débiteur inhabituel.'
+    );
+    resultReliable = false;
+  }
+
+} else if (hasResult129) {
+
+  // Compte 129 : résultat déficitaire
+  if (result129Balance > 0) {
+    capitaux.push({
+      code: '129',
+      name:
+        result129.account.account_name_fr ||
+        result129.account.account_name_mg ||
+        result129.account.account_name ||
+        'Résultat déficitaire',
+      amount: -result129Balance
+    });
+
+    totalCapitaux -= result129Balance;
+    resultAccountUsed = true;
+
+  } else {
+    anomalies.push(
+      '129 - Résultat de l’exercice : solde créditeur inhabituel.'
+    );
+    resultReliable = false;
+  }
+}
+
+// Comparaison avec le résultat calculé des classes 6 et 7
+if (
+  resultAccountUsed &&
+  (
+    Math.abs(totalCharges) > 0.000001 ||
+    Math.abs(totalProduits) > 0.000001
+  )
+) {
+  const resultComptes =
+    result120Balance - result129Balance;
+
+  if (Math.abs(resultComptes - result) > 0.01) {
+    anomalies.push(
+      'Le résultat des comptes 120/129 ne correspond pas au résultat calculé des classes 6 et 7.'
+    );
+    resultReliable = false;
+  }
+}
+
+// Résultat à afficher
+if (resultAccountUsed) {
+  resultForDisplay =
+    result120Balance - result129Balance;
+}
+   
 
     // 8. Affichage
     const formatMoney = value =>
@@ -5251,9 +5336,9 @@ for (const item of balances.values()) {
       `;
     };
 
-    const resultText = resultReliable
-      ? formatMoney(result)
-      : 'Non déterminé : vérifier les anomalies';
+const resultText = resultReliable
+  ? formatMoney(resultForDisplay)
+  : 'Non déterminé : vérifier les anomalies';
 
     list.innerHTML = `
       <div class="card">
