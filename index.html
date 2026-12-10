@@ -4991,11 +4991,19 @@ const provisionCodes = new Set([
 ]);
 
 for (const item of balances.values()) {
-  const code = String(item.account_code);
+  const account = item.account;
+
+  const code = String(account.account_code || '').trim();
+
+  const accountName =
+    account.account_name_fr ||
+    account.account_name_mg ||
+    account.account_name ||
+    'Compte sans nom';
+
   const debitBalance = item.debit - item.credit;
   const creditBalance = item.credit - item.debit;
   const cls = code.charAt(0);
-
   if (Math.abs(debitBalance) < 0.000001) continue;
 
   // Comptes de classes 6 et 7
@@ -5021,11 +5029,11 @@ for (const item of balances.values()) {
     if (creditBalance > 0) {
       totalActif -= creditBalance;
       anomalies.push(
-        `${code} - ${item.account_name_fr}: compte correcteur de l'actif (${creditBalance.toFixed(2)} Ar)`
+        `${code} -${accountName}: compte correcteur de l'actif (${creditBalance.toFixed(2)} Ar)`
       );
     } else if (debitBalance > 0) {
       anomalies.push(
-        `${code} - ${item.account_name_fr}: solde débiteur inhabituel`
+        `${code} - ${accountName}: solde débiteur inhabituel`
       );
     }
     continue;
@@ -5037,7 +5045,7 @@ for (const item of balances.values()) {
       addItem(capitaux, item, creditBalance);
       totalCapitaux += creditBalance;
     } else {
-      anomalies.push(`${code} - ${item.account_name_fr}: solde débiteur à vérifier`);
+      anomalies.push(`${code} - ${accountName}: solde débiteur à vérifier`);
     }
     continue;
   }
@@ -5048,7 +5056,7 @@ for (const item of balances.values()) {
       addItem(passif, item, creditBalance);
       totalPassif += creditBalance;
     } else {
-      anomalies.push(`${code} - ${item.account_name_fr}: solde débiteur à vérifier`);
+      anomalies.push(`${code} - ${accountName}: solde débiteur à vérifier`);
     }
     continue;
   }
@@ -5059,14 +5067,14 @@ for (const item of balances.values()) {
       addItem(passif, item, creditBalance);
       totalPassif += creditBalance;
     } else {
-      anomalies.push(`${code} - ${item.account_name_fr}: solde débiteur à vérifier`);
+      anomalies.push(`${code} -${accountName}: solde débiteur à vérifier`);
     }
     continue;
   }
 
   // Autres comptes de classe 1 non classés
   if (cls === '1') {
-    anomalies.push(`${code} - ${item.account_name_fr}: classification à vérifier`);
+    anomalies.push(`${code} - ${accountName}: classification à vérifier`);
     continue;
   }
 
@@ -5076,7 +5084,7 @@ for (const item of balances.values()) {
       addItem(actif, item, debitBalance);
       totalActif += debitBalance;
     } else {
-      anomalies.push(`${code} - ${item.account_name_fr}: solde créditeur à vérifier`);
+      anomalies.push(`${code} - ${accountName}: solde créditeur à vérifier`);
     }
     continue;
   }
@@ -5100,18 +5108,18 @@ for (const item of balances.values()) {
         addItem(passif, item, creditBalance);
         totalPassif += creditBalance;
       } else {
-        anomalies.push(`${code} - ${item.account_name_fr}: solde débiteur à vérifier`);
+        anomalies.push(`${code} - ${accountName}: solde débiteur à vérifier`);
       }
     } else if (debitBalance > 0) {
       addItem(actif, item, debitBalance);
       totalActif += debitBalance;
     } else {
-      anomalies.push(`${code} - ${item.account_name_fr}: solde créditeur à vérifier`);
+      anomalies.push(`${code} - ${accountName}: solde créditeur à vérifier`);
     }
     continue;
   }
 
-  anomalies.push(`${code} - ${item.account_name_fr}: compte non classé`);
+  anomalies.push(`${code} - ${accountName}: compte non classé`);
 }
    
    
