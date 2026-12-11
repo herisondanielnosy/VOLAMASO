@@ -5276,25 +5276,11 @@ if (hasResult120 && hasResult129) {
   }
 }
 
-// Comparaison avec le résultat calculé des classes 6 et 7
-if (
-  resultAccountUsed &&
-  (
-    Math.abs(totalCharges) > 0.000001 ||
-    Math.abs(totalProduits) > 0.000001
-  )
-) {
-  const resultComptes =
+// Affichage du résultat provenant des comptes 120/129
+if (resultAccountUsed) {
+  resultForDisplay =
     result120Balance - result129Balance;
-
-  if (Math.abs(resultComptes - result) > 0.01) {
-    anomalies.push(
-      'Le résultat des comptes 120/129 ne correspond pas au résultat calculé des classes 6 et 7.'
-    );
-    resultReliable = false;
-  }
 }
-
 // Intégration du résultat calculé dans les capitaux propres
 // lorsqu'aucun compte 120 ou 129 n'est utilisé.
 if (!resultAccountUsed && Math.abs(result) > 0.000001) {
