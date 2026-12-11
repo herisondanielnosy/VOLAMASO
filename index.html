@@ -5373,7 +5373,11 @@ const resultText = resultReliable
         <h3>Vérification du Bilan</h3>
         <p>Total ACTIF : ${formatMoney(totalActif)}</p>
         <p>Total PASSIF + CAPITAUX : ${formatMoney(totalPassif + totalCapitaux)}</p>
-        <p>${Math.abs(totalActif - totalPassif - totalCapitaux) < 0.01
+        <p>${anomalies.length > 0
+  ? 'Équilibre non validé : des anomalies doivent être vérifiées.'
+  : Math.abs(totalActif - totalPassif - totalCapitaux) < 0.01
+    ? 'Équilibre arithmétique atteint.'
+    : 'Écart constaté : vérifier les écritures et les comptes.'}</p>
           ? 'Équilibre arithmétique atteint.'
           : 'Écart constaté : vérifier les écritures et les comptes.'}</p>
       </div>
