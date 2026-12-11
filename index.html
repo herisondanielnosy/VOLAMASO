@@ -5295,10 +5295,18 @@ if (
   }
 }
 
-// Résultat à afficher
-if (resultAccountUsed) {
-  resultForDisplay =
-    result120Balance - result129Balance;
+// Intégration du résultat calculé dans les capitaux propres
+// lorsqu'aucun compte 120 ou 129 n'est utilisé.
+if (!resultAccountUsed && Math.abs(result) > 0.000001) {
+  capitaux.push({
+    code: 'Résultat',
+    name: result >= 0
+      ? 'Bénéfice calculé des classes 6 et 7'
+      : 'Perte calculée des classes 6 et 7',
+    amount: result
+  });
+
+  totalCapitaux += result;
 }
    
 
