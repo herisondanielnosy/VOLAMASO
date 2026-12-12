@@ -3202,7 +3202,8 @@ document.querySelectorAll('[data-accounting-page]').forEach(button => {
     } else if (page === 'bilan') {
       bilan.classList.remove('hidden');
     } else if (page === 'amortissement') {
-      amortissement.classList.remove('hidden');
+  amortissement.classList.remove('hidden');
+  loadAmortissementAccounts();
     }
   });
 });
@@ -3267,6 +3268,195 @@ async function loadJournalAccounts() {
   }
 }
 
+// ======================================
+// AMORTISSEMENT : CHARGEMENT DES COMPTES
+// ======================================
+async function loadAmortissementAccounts() {
+  const immobilisationSelect = $('amortissementAccount');
+  const amortissementSelect = $('amortissementContraAccount');
+  const message = $('amortissementMessage');
+
+  if (!currentUser) {
+    message.textContent = 'Veuillez vous connecter.';
+    return;
+  }
+
+  message.textContent = 'Chargement des comptes...';
+
+  const { data, error } = await supabase
+    .from('accounting_accounts')
+    .select('id, account_code, account_name, account_name_fr, account_name_mg')
+    .eq('user_id', currentUser.id)
+    .order('account_code');
+
+  if (error) {
+    console.error(error);
+    message.textContent = 'Erreur de chargement : ' + error.message;
+    return;
+  }
+
+  immobilisationSelect.innerHTML =
+    '<option value="">Choisir un compte 20 ou 21</option>';
+
+  amortissementSelect.innerHTML =
+    '<option value="">Choisir un compte 28</option>';
+
+  (data || []).forEach(account => {
+    const code = String(account.account_code || '').trim();
+
+    const label = code + ' - ' +
+      (account.account_name_mg ||
+       account.account_name_fr ||
+       account.account_name);
+
+    if (code.startsWith('20') || code.startsWith('21')) {
+      const option = document.createElement('option');
+      option.value = account.id;
+      option.textContent = label;
+      immobilisationSelect.appendChild(option);
+    }
+
+    if (code.startsWith('28')) {
+      const option = document.createElement('option');
+      option.value = account.id;
+      option.textContent = label;
+      amortissementSelect.appendChild(option);
+    }
+  });
+
+  message.textContent =
+    'Comptes d’immobilisation et d’amortissement chargés.';
+}
+
+
+// ======================================
+// AMORTISSEMENT : CALCUL LINEAIRE
+// ======================================
+$('calculateAmortissementBtn').addEventListener('click', () => {
+  const designation = $('amortissementDesignation').value.trim();
+  const accountId = $('amortissementAccount').value;
+  const contraAccountId = $('amortissementContraAccount').value;
+  const dateValue = $('amortissementDate').value;
+  const duration = Number($('amortissementDuration').value);
+  const acquisition = Number($('amortissementValue').value);
+  const residual = Number($('amortissementResidual').value);
+  const message = $('amortissementMessage');
+  const result = $('amortissementResult');
+
+  result.innerHTML = '';
+
+  if (
+    !designation ||
+    !accountId ||
+    !contraAccountId ||
+    !dateValue ||
+    !Number.isInteger(duration) ||
+    duration <= 0 ||
+    !Number.isFinite(acquisition) ||
+    !Number.isFinite(residual) ||
+    acquisition <= 0 ||
+    residual < 0 ||
+    residual >= acquisition
+  ) {
+    message.textContent =
+      'Erreur : veuillez vérifier toutes les informations saisies.';
+    return;
+  }
+
+  const startDate = new Date(dateValue + 'T00:00:00');
+
+  if (Number.isNaN(startDate.getTime())) {
+    message.textContent = 'Date de mise en service invalide.';
+    return;
+  }
+
+  const depreciableBase = acquisition - residual;
+  const annualRate = 100 / duration;
+  const annualAmount = depreciableBase / duration;
+  const monthlyAmount = annualAmount / 12;
+
+  let accumulated = 0;
+  let rows = '';
+
+  for (let year = 0; year < duration; year++) {
+    const calendarYear = startDate.getFullYear() + year;
+
+    const months = year === 0
+      ? 12 - startDate.getMonth()
+      : 12;
+
+    let allowance = year === 0
+      ? annualAmount * months / 12
+      : annualAmount;
+
+    if (year === duration - 1 ||
+        accumulated + allowance > depreciableBase) {
+      allowance = depreciableBase - accumulated;
+    }
+
+    accumulated += allowance;
+
+    const netValue = Math.max(
+      residual,
+      acquisition - accumulated
+    );
+
+    rows += `
+      <tr>
+        <td>${calendarYear}</td>
+        <td>${months}</td>
+        <td>${allowance.toLocaleString('fr-FR', {
+          maximumFractionDigits: 2
+        })} Ar</td>
+        <td>${accumulated.toLocaleString('fr-FR', {
+          maximumFractionDigits: 2
+        })} Ar</td>
+        <td>${netValue.toLocaleString('fr-FR', {
+          maximumFractionDigits: 2
+        })} Ar</td>
+      </tr>
+    `;
+  }
+
+  const money = value =>
+    value.toLocaleString('fr-FR', {
+      maximumFractionDigits: 2
+    }) + ' Ar';
+
+  message.textContent = 'Calcul de l’amortissement terminé.';
+
+  result.innerHTML = `
+    <h3>📊 Résultat de l'amortissement</h3>
+
+    <p><strong>Immobilisation :</strong> ${designation}</p>
+    <p><strong>Valeur d'acquisition :</strong> ${money(acquisition)}</p>
+    <p><strong>Valeur résiduelle :</strong> ${money(residual)}</p>
+    <p><strong>Base amortissable :</strong> ${money(depreciableBase)}</p>
+    <p><strong>Taux annuel :</strong> ${annualRate.toFixed(2)} %</p>
+    <p><strong>Dotation annuelle théorique :</strong> ${money(annualAmount)}</p>
+    <p><strong>Dotation mensuelle théorique :</strong> ${money(monthlyAmount)}</p>
+
+    <h3>📅 Tableau d'amortissement</h3>
+
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Année</th>
+            <th>Mois</th>
+            <th>Dotation</th>
+            <th>Amortissements cumulés</th>
+            <th>Valeur nette</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows}
+        </tbody>
+      </table>
+    </div>
+  `;
+});
+   
 // Charger les comptes à l'ouverture de la Comptabilité
 $('openAccountingBtn').addEventListener('click', loadJournalAccounts);
 
