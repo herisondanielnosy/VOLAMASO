@@ -1208,6 +1208,122 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   </div>
 </section>
  
+<section class="section hidden" id="amortissementContent">
+  <h2>🧮 Gestion des amortissements</h2>
+
+  <p class="smallnote">
+    Calcul et suivi des amortissements des immobilisations.
+  </p>
+
+  <h3>📋 Informations sur l'immobilisation</h3>
+
+  <div class="field">
+    <label for="amortissementDesignation">
+      Désignation de l'immobilisation
+    </label>
+    <input
+      type="text"
+      id="amortissementDesignation"
+      placeholder="Ex : Ordinateur, véhicule, matériel..."
+    >
+  </div>
+
+  <div class="grid2">
+    <div class="field">
+      <label for="amortissementAccount">
+        Compte d'immobilisation
+      </label>
+      <select id="amortissementAccount">
+        <option value="">Choisir un compte</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="amortissementContraAccount">
+        Compte d'amortissement
+      </label>
+      <select id="amortissementContraAccount">
+        <option value="">Choisir un compte</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="field">
+      <label for="amortissementDate">
+        Date de mise en service
+      </label>
+      <input type="date" id="amortissementDate">
+    </div>
+
+    <div class="field">
+      <label for="amortissementDuration">
+        Durée d'utilisation (années)
+      </label>
+      <input
+        type="number"
+        id="amortissementDuration"
+        min="1"
+        step="1"
+        placeholder="Ex : 5"
+      >
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="field">
+      <label for="amortissementValue">
+        Valeur d'acquisition (Ar)
+      </label>
+      <input
+        type="number"
+        id="amortissementValue"
+        min="0"
+        step="0.01"
+        placeholder="Ex : 5000000"
+      >
+    </div>
+
+    <div class="field">
+      <label for="amortissementResidual">
+        Valeur résiduelle (Ar)
+      </label>
+      <input
+        type="number"
+        id="amortissementResidual"
+        min="0"
+        step="0.01"
+        value="0"
+      >
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="amortissementMethod">
+      Méthode d'amortissement
+    </label>
+    <select id="amortissementMethod">
+      <option value="lineaire">Linéaire</option>
+    </select>
+  </div>
+
+  <button
+    type="button"
+    class="primary full"
+    id="calculateAmortissementBtn"
+  >
+    🧮 Calculer l'amortissement
+  </button>
+
+  <p id="amortissementMessage" class="message"></p>
+
+  <div id="amortissementResult">
+    <p class="empty">
+      Remplissez les informations puis lancez le calcul.
+    </p>
+  </div>
+</section>
+ 
 </section>
 </main>
 
@@ -3058,7 +3174,8 @@ $('openAccountingBtn').addEventListener('click', loadOperatorCode);
  
 // NAVIGATION JOURNAL / GRAND LIVRE
 
-// NAVIGATION JOURNAL / GRAND LIVRE / BALANCE / BILAN
+
+// NAVIGATION JOURNAL / GRAND LIVRE / BALANCE / BILAN / AMORTISSEMENT
 document.querySelectorAll('[data-accounting-page]').forEach(button => {
   button.addEventListener('click', () => {
     const page = button.dataset.accountingPage;
@@ -3067,11 +3184,13 @@ document.querySelectorAll('[data-accounting-page]').forEach(button => {
     const grandLivre = document.getElementById('grandLivreContent');
     const balance = document.getElementById('balanceContent');
     const bilan = document.getElementById('bilanContent');
+    const amortissement = document.getElementById('amortissementContent');
 
     journal.classList.add('hidden');
     grandLivre.classList.add('hidden');
     balance.classList.add('hidden');
     bilan.classList.add('hidden');
+    amortissement.classList.add('hidden');
 
     if (page === 'journal') {
       journal.classList.remove('hidden');
@@ -3082,6 +3201,8 @@ document.querySelectorAll('[data-accounting-page]').forEach(button => {
       balance.classList.remove('hidden');
     } else if (page === 'bilan') {
       bilan.classList.remove('hidden');
+    } else if (page === 'amortissement') {
+      amortissement.classList.remove('hidden');
     }
   });
 });
