@@ -3375,26 +3375,27 @@ $('calculateAmortissementBtn').addEventListener('click', () => {
   const annualAmount = depreciableBase / duration;
   const monthlyAmount = annualAmount / 12;
 
+  
   let accumulated = 0;
   let rows = '';
 
-  for (let year = 0; year < duration; year++) {
-    const calendarYear = startDate.getFullYear() + year;
+  let remainingMonths = duration * 12;
+  let calendarYear = startDate.getFullYear();
+  let firstYearMonths = 12 - startDate.getMonth();
 
-    const months = year === 0
-      ? 12 - startDate.getMonth()
-      : 12;
+  while (remainingMonths > 0) {
+    const months = Math.min(
+      firstYearMonths,
+      remainingMonths
+    );
 
-    let allowance = year === 0
-      ? annualAmount * months / 12
-      : annualAmount;
-
-    if (year === duration - 1 ||
-        accumulated + allowance > depreciableBase) {
-      allowance = depreciableBase - accumulated;
-    }
+    const allowance =
+      months === remainingMonths
+        ? depreciableBase - accumulated
+        : annualAmount * months / 12;
 
     accumulated += allowance;
+    remainingMonths -= months;
 
     const netValue = Math.max(
       residual,
@@ -3416,8 +3417,11 @@ $('calculateAmortissementBtn').addEventListener('click', () => {
         })} Ar</td>
       </tr>
     `;
-  }
 
+    calendarYear++;
+    firstYearMonths = 12;
+  }
+ 
   const money = value =>
     value.toLocaleString('fr-FR', {
       maximumFractionDigits: 2
