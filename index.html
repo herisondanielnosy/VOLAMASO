@@ -3522,29 +3522,33 @@ $('amortissementResult').addEventListener('click', async (event) => {
   let entryId = null;
 
   try {
-    // 1. Vérifier les comptes appartenant à l'utilisateur
-    const { data: accounts, error: accountError } = await supabase
-      .from('accounting_accounts')
-      .select('id, account_code')
-      .eq('user_id', currentUser.id)
-      .in('id', [assetAccountId, amortAccountId]);
 
-    if (accountError) throw accountError;
+   // 1. Récupérer le compte 681
+const { data: account681, error: account681Error } = await supabase
+  .from('accounting_accounts')
+  .select('id, account_code')
+  .eq('user_id', currentUser.id)
+  .eq('account_code', '681')
+  .maybeSingle();
 
-    const account681 = (accounts || []).find(
-      account => String(account.account_code).trim() === '681'
-    );
+if (account681Error) throw account681Error;
 
-    const account281 = (accounts || []).find(
-      account => account.id === amortAccountId &&
-        String(account.account_code).trim() === '281'
-    );
+// 2. Vérifier le compte 281 sélectionné
+const { data: account281, error: account281Error } = await supabase
+  .from('accounting_accounts')
+  .select('id, account_code')
+  .eq('user_id', currentUser.id)
+  .eq('id', amortAccountId)
+  .eq('account_code', '281')
+  .maybeSingle();
 
-    if (!account681 || !account281) {
-      throw new Error(
-        'Vérifiez la présence des comptes 681 et 281.'
-      );
-    }
+if (account281Error) throw account281Error;
+
+if (!account681 || !account281) {
+  throw new Error(
+    'Vérifiez la présence des comptes 681 et 281.'
+  );
+}
 
     // 2. Créer une description unique pour identifier l'opération
     const description =
