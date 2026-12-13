@@ -3345,6 +3345,7 @@ $('calculateAmortissementBtn').addEventListener('click', () => {
 
   result.innerHTML = '';
 
+  
   if (
     !designation ||
     !accountId ||
@@ -3355,13 +3356,19 @@ $('calculateAmortissementBtn').addEventListener('click', () => {
     !Number.isFinite(acquisition) ||
     !Number.isFinite(residual) ||
     acquisition <= 0 ||
-    residual < 0 ||
-    residual >= acquisition
+    residual < 0
   ) {
     message.textContent =
       'Erreur : veuillez vérifier toutes les informations saisies.';
     return;
   }
+
+  if (residual >= acquisition) {
+    message.textContent =
+      "Erreur : la valeur résiduelle doit être inférieure à la valeur d'acquisition.";
+    return;
+  }
+ 
 
   const startDate = new Date(dateValue + 'T00:00:00');
 
