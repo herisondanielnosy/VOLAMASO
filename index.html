@@ -3422,6 +3422,16 @@ $('calculateAmortissementBtn').addEventListener('click', () => {
         <td>${netValue.toLocaleString('fr-FR', {
           maximumFractionDigits: 2
         })} Ar</td>
+        <td>
+          <button
+            type="button"
+            class="generate-amortissement-draft"
+            data-year="${calendarYear}"
+            data-amount="${allowance}"
+          >
+            Générer le brouillon
+          </button>
+        </td>
       </tr>
     `;
 
@@ -3458,6 +3468,7 @@ $('calculateAmortissementBtn').addEventListener('click', () => {
             <th>Dotation</th>
             <th>Amortissements cumulés</th>
             <th>Valeur nette</th>
+            <th>Action</th>
           </tr>
         </thead>
         <tbody>
