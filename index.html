@@ -3430,10 +3430,12 @@ while (cursor < endExclusive) {
       86400000
     );
 
-  const daysInYear =
-    new Date(calendarYear + 1, 0, 1).getTime() -
-    new Date(calendarYear, 0, 1).getTime();
-
+    const daysInYear = Math.round(
+    (
+      new Date(calendarYear + 1, 0, 1).getTime() -
+      new Date(calendarYear, 0, 1).getTime()
+    ) / 86400000
+  );
   const isFinalPeriod =
     segmentEnd.getTime() === endExclusive.getTime();
 
