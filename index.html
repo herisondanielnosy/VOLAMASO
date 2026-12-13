@@ -3254,13 +3254,13 @@ document.querySelectorAll('[data-accounting-page]').forEach(button => {
     const balance = document.getElementById('balanceContent');
     const bilan = document.getElementById('bilanContent');
     const amortissement = document.getElementById('amortissementContent');
-
+    const cloture = document.getElementById('clotureContent');
     journal.classList.add('hidden');
     grandLivre.classList.add('hidden');
     balance.classList.add('hidden');
     bilan.classList.add('hidden');
     amortissement.classList.add('hidden');
-
+    cloture.classList.add('hidden');
     if (page === 'journal') {
       journal.classList.remove('hidden');
     } else if (page === 'grandLivre') {
@@ -3270,9 +3270,11 @@ document.querySelectorAll('[data-accounting-page]').forEach(button => {
       balance.classList.remove('hidden');
     } else if (page === 'bilan') {
       bilan.classList.remove('hidden');
-    } else if (page === 'amortissement') {
+} else if (page === 'amortissement') {
   amortissement.classList.remove('hidden');
   loadAmortissementAccounts();
+} else if (page === 'cloture') {
+  cloture.classList.remove('hidden');
     }
   });
 });
