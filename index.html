@@ -3316,11 +3316,11 @@ async function loadAmortissementAccounts() {
       immobilisationSelect.appendChild(option);
     }
 
-    if (code.startsWith('28')) {
-      const option = document.createElement('option');
-      option.value = account.id;
-      option.textContent = label;
-      amortissementSelect.appendChild(option);
+    if (code === '281') {
+  const option = document.createElement('option');
+  option.value = account.id;
+  option.textContent = label;
+  amortissementSelect.appendChild(option);
     }
   });
 
