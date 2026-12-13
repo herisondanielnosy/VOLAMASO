@@ -3478,7 +3478,182 @@ $('calculateAmortissementBtn').addEventListener('click', () => {
     </div>
   `;
 });
-   
+
+// ======================================
+// AMORTISSEMENT : GENERER LE BROUILLON JOURNAL
+// ======================================
+
+$('amortissementResult').addEventListener('click', async (event) => {
+  const button = event.target.closest('.generate-amortissement-draft');
+
+  if (!button) return;
+
+  if (!currentUser) {
+    $('amortissementMessage').textContent =
+      'Veuillez vous connecter.';
+    return;
+  }
+
+  const year = Number(button.dataset.year);
+  const amount = Math.round(Number(button.dataset.amount) * 100) / 100;
+
+  const designation = $('amortissementDesignation').value.trim();
+  const assetAccountId = $('amortissementAccount').value;
+  const amortAccountId = $('amortissementContraAccount').value;
+
+  const message = $('amortissementMessage');
+
+  if (
+    !Number.isInteger(year) ||
+    year < 1900 ||
+    !Number.isFinite(amount) ||
+    amount <= 0 ||
+    !designation ||
+    !assetAccountId ||
+    !amortAccountId
+  ) {
+    message.textContent = 'Informations invalides.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Création du brouillon en cours...';
+
+  let entryId = null;
+
+  try {
+    // 1. Vérifier les comptes appartenant à l'utilisateur
+    const { data: accounts, error: accountError } = await supabase
+      .from('accounting_accounts')
+      .select('id, account_code')
+      .eq('user_id', currentUser.id)
+      .in('id', [assetAccountId, amortAccountId]);
+
+    if (accountError) throw accountError;
+
+    const account681 = (accounts || []).find(
+      account => String(account.account_code).trim() === '681'
+    );
+
+    const account281 = (accounts || []).find(
+      account => account.id === amortAccountId &&
+        String(account.account_code).trim() === '281'
+    );
+
+    if (!account681 || !account281) {
+      throw new Error(
+        'Vérifiez la présence des comptes 681 et 281.'
+      );
+    }
+
+    // 2. Créer une description unique pour identifier l'opération
+    const description =
+      '[VOLAMASO-AMORTISSEMENT] ' +
+      designation +
+      ' | Compte immo: ' + assetAccountId +
+      ' | Année: ' + year;
+
+    // 3. Vérifier si le brouillon existe déjà
+    const { data: existing, error: duplicateError } = await supabase
+      .from('journal_entries')
+      .select('id')
+      .eq('user_id', currentUser.id)
+      .eq('entry_date', year + '-12-31')
+      .eq('description', description)
+      .limit(1);
+
+    if (duplicateError) throw duplicateError;
+
+    if (existing && existing.length > 0) {
+      throw new Error(
+        'Un brouillon existe déjà pour cette immobilisation et cette année.'
+      );
+    }
+
+    // 4. Générer la référence comptable
+    const { data: reference, error: referenceError } =
+      await supabase.rpc('next_accounting_reference');
+
+    if (referenceError) throw referenceError;
+
+    if (!reference) {
+      throw new Error('Impossible de générer la référence.');
+    }
+
+    // 5. Créer l'écriture en brouillon
+    const { data: entry, error: entryError } = await supabase
+      .from('journal_entries')
+      .insert({
+        user_id: currentUser.id,
+        entry_date: year + '-12-31',
+        journal_code: 'OD',
+        reference: reference,
+        description: description,
+        status: 'draft'
+      })
+      .select('id')
+      .single();
+
+    if (entryError) throw entryError;
+
+    entryId = entry.id;
+
+    // 6. Insérer les deux lignes comptables
+    const journalLines = [
+      {
+        user_id: currentUser.id,
+        entry_id: entryId,
+        account_id: account681.id,
+        line_number: 1,
+        description: 'Dotation aux amortissements - ' + designation,
+        debit: amount,
+        credit: 0
+      },
+      {
+        user_id: currentUser.id,
+        entry_id: entryId,
+        account_id: account281.id,
+        line_number: 2,
+        description: 'Amortissement cumulé - ' + designation,
+        debit: 0,
+        credit: amount
+      }
+    ];
+
+    const { error: linesError } = await supabase
+      .from('journal_lines')
+      .insert(journalLines);
+
+    if (linesError) throw linesError;
+
+    message.textContent =
+      '✓ Brouillon créé : Débit 681 / Crédit 281 — ' +
+      amount.toLocaleString('fr-FR') + ' Ar.';
+
+    if (typeof loadJournalHistory === 'function') {
+      await loadJournalHistory();
+    }
+
+  } catch (error) {
+    console.error('Erreur amortissement:', error);
+
+    // Supprimer uniquement le brouillon créé par cette opération
+    if (entryId) {
+      await supabase
+        .from('journal_entries')
+        .delete()
+        .eq('id', entryId)
+        .eq('user_id', currentUser.id)
+        .eq('status', 'draft');
+    }
+
+    message.textContent = 'Erreur : ' + error.message;
+
+  } finally {
+    button.disabled = false;
+  }
+});
+ 
 // Charger les comptes à l'ouverture de la Comptabilité
 $('openAccountingBtn').addEventListener('click', loadJournalAccounts);
 
