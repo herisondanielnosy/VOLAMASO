@@ -3377,67 +3377,123 @@ $('calculateAmortissementBtn').addEventListener('click', () => {
     return;
   }
 
-  const depreciableBase = acquisition - residual;
-  const annualRate = 100 / duration;
-  const annualAmount = depreciableBase / duration;
-  const monthlyAmount = annualAmount / 12;
-
   
-  let accumulated = 0;
-  let rows = '';
+const depreciableBase = acquisition - residual;
+const annualRate = 100 / duration;
+const annualAmount = depreciableBase / duration;
 
-  let remainingMonths = duration * 12;
-  let calendarYear = startDate.getFullYear();
-  let firstYearMonths = 12 - startDate.getMonth();
+const startYear = startDate.getFullYear();
+const startMonth = startDate.getMonth();
+const startDay = startDate.getDate();
 
-  while (remainingMonths > 0) {
-    const months = Math.min(
-      firstYearMonths,
-      remainingMonths
+// Daty farany: tsingerintaona + duration taona
+// Raha 29 février, ahitsy amin'ny andro farany amin'ny volana.
+const endYear = startYear + duration;
+const endMonthLastDay = new Date(
+  endYear,
+  startMonth + 1,
+  0
+).getDate();
+
+const endExclusive = new Date(
+  endYear,
+  startMonth,
+  Math.min(startDay, endMonthLastDay)
+);
+
+const depreciableBaseCents = Math.round(
+  depreciableBase * 100
+);
+
+let accumulatedCents = 0;
+let rows = '';
+
+let cursor = new Date(startDate);
+
+while (cursor < endExclusive) {
+  const calendarYear = cursor.getFullYear();
+
+  const nextYear = new Date(
+    calendarYear + 1,
+    0,
+    1
+  );
+
+  const segmentEnd =
+    nextYear < endExclusive
+      ? nextYear
+      : endExclusive;
+
+  const days =
+    Math.round(
+      (segmentEnd.getTime() - cursor.getTime()) /
+      86400000
     );
 
-    const allowance =
-      months === remainingMonths
-        ? depreciableBase - accumulated
-        : annualAmount * months / 12;
+  const daysInYear =
+    new Date(calendarYear + 1, 0, 1).getTime() -
+    new Date(calendarYear, 0, 1).getTime();
 
-    accumulated += allowance;
-    remainingMonths -= months;
+  const isFinalPeriod =
+    segmentEnd.getTime() === endExclusive.getTime();
 
-    const netValue = Math.max(
-      residual,
-      acquisition - accumulated
-    );
+  const allowanceCents = isFinalPeriod
+    ? depreciableBaseCents - accumulatedCents
+    : Math.min(
+        depreciableBaseCents - accumulatedCents,
+        Math.round(
+          annualAmount * days / daysInYear * 100
+        )
+      );
 
-    rows += `
-      <tr>
-        <td>${calendarYear}</td>
-        <td>${months}</td>
-        <td>${allowance.toLocaleString('fr-FR', {
-          maximumFractionDigits: 2
-        })} Ar</td>
-        <td>${accumulated.toLocaleString('fr-FR', {
-          maximumFractionDigits: 2
-        })} Ar</td>
-        <td>${netValue.toLocaleString('fr-FR', {
-          maximumFractionDigits: 2
-        })} Ar</td>
-        <td>
-          <button
-            type="button"
-            class="generate-amortissement-draft"
-            data-year="${calendarYear}"
-            data-amount="${allowance}"
-          >
-            Générer le brouillon
-          </button>
-        </td>
-      </tr>
-    `;
+  accumulatedCents += allowanceCents;
 
-    calendarYear++;
-    firstYearMonths = 12;
-  }
+  const allowance = allowanceCents / 100;
+  const accumulated = accumulatedCents / 100;
+
+  const netValue = Math.max(
+    residual,
+    acquisition - accumulated
+  );
+
+  rows += `
+    <tr>
+      <td>${calendarYear}</td>
+      <td>${days}</td>
+      <td>${allowance.toLocaleString('fr-FR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      })} Ar</td>
+      <td>${accumulated.toLocaleString('fr-FR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      })} Ar</td>
+      <td>${netValue.toLocaleString('fr-FR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      })} Ar</td>
+      <td>
+        <button
+          type="button"
+          class="generate-amortissement-draft"
+          data-year="${calendarYear}"
+          data-amount="${allowance}"
+        >
+          Générer le brouillon
+        </button>
+      </td>
+    </tr>
+  `;
+
+  cursor = segmentEnd;
+}
+
+const money = value =>
+  value.toLocaleString('fr-FR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }) + ' Ar';
+ 
  
   const money = value =>
     value.toLocaleString('fr-FR', {
@@ -3455,8 +3511,7 @@ $('calculateAmortissementBtn').addEventListener('click', () => {
     <p><strong>Base amortissable :</strong> ${money(depreciableBase)}</p>
     <p><strong>Taux annuel :</strong> ${annualRate.toFixed(2)} %</p>
     <p><strong>Dotation annuelle théorique :</strong> ${money(annualAmount)}</p>
-    <p><strong>Dotation mensuelle théorique :</strong> ${money(monthlyAmount)}</p>
-
+    
     <h3>📅 Tableau d'amortissement</h3>
 
     <div style="overflow-x:auto">
@@ -3464,7 +3519,7 @@ $('calculateAmortissementBtn').addEventListener('click', () => {
         <thead>
           <tr>
             <th>Année</th>
-            <th>Mois</th>
+            <th>Jours d'utilisation</th>
             <th>Dotation</th>
             <th>Amortissements cumulés</th>
             <th>Valeur nette</th>
