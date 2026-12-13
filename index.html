@@ -999,6 +999,9 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
       <button class="soft" type="button" data-accounting-page="amortissement">
         🧮 Amortissement
       </button>
+       <button class="soft" type="button" data-accounting-page="cloture">
+  🔒 Clôture de l'exercice
+       </button>
     </div>
   </section>
 
@@ -1361,6 +1364,34 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     </p>
   </div>
 </section>
+ <section class="section hidden" id="clotureContent">
+  <h2>🔒 Clôture de l'exercice</h2>
+
+  <p class="smallnote">
+    Vérification et clôture automatique des comptes de charges et de produits.
+  </p>
+
+  <div class="field">
+    <label for="clotureYear">Exercice à clôturer</label>
+    <input type="number" id="clotureYear" min="2000" max="2100" step="1">
+  </div>
+
+  <p id="clotureMessage" class="message"></p>
+
+  <button type="button" class="soft full" id="checkClotureBtn">
+    🔍 Vérifier l'exercice
+  </button>
+
+  <div id="clotureResult">
+    <p class="empty">
+      Sélectionnez un exercice puis lancez la vérification.
+    </p>
+  </div>
+
+  <button type="button" class="primary full" id="executeClotureBtn" disabled>
+    🔒 Clôturer définitivement l'exercice
+  </button>
+ </section>
  
 </section>
 </main>
