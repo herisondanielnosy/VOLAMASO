@@ -3500,6 +3500,375 @@ executeButton.disabled = anomalies.length > 0;
   }
 }
  
+// ======================================
+// CREATION DU BROUILLON DE CLOTURE
+// ======================================
+
+$('executeClotureBtn').addEventListener(
+  'click',
+  creerBrouillonCloture
+);
+
+async function creerBrouillonCloture() {
+  const year = Number($('clotureYear').value);
+  const message = $('clotureMessage');
+  const executeButton = $('executeClotureBtn');
+
+  if (!currentUser) {
+    message.textContent = 'Veuillez vous connecter.';
+    return;
+  }
+
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    message.textContent = 'Année invalide.';
+    return;
+  }
+
+  executeButton.disabled = true;
+  message.textContent = 'Préparation du brouillon de clôture...';
+
+  let entryId = null;
+
+  try {
+    // 1. Vérifier les comptes 120 et 129
+    const { data: resultAccounts, error: resultError } =
+      await supabase
+        .from('accounting_accounts')
+        .select('id, account_code, account_name')
+        .eq('user_id', currentUser.id)
+        .in('account_code', ['120', '129']);
+
+    if (resultError) throw resultError;
+
+    const account120 = (resultAccounts || [])
+      .find(a => a.account_code === '120');
+
+    const account129 = (resultAccounts || [])
+      .find(a => a.account_code === '129');
+
+    if (!account120 || !account129) {
+      throw new Error(
+        'Les comptes 120 et 129 sont introuvables.'
+      );
+    }
+
+    // 2. Vérifier qu'aucun mouvement validé
+    // n'existe déjà sur 120 et 129
+    const { data: allPosted, error: postedError } =
+      await supabase
+        .from('journal_entries')
+        .select('id')
+        .eq('user_id', currentUser.id)
+        .eq('status', 'posted');
+
+    if (postedError) throw postedError;
+
+    if (allPosted && allPosted.length > 0) {
+      const postedIds = allPosted.map(e => e.id);
+
+      const { data: oldResultLines, error: oldLinesError } =
+        await supabase
+          .from('journal_lines')
+          .select('account_id')
+          .eq('user_id', currentUser.id)
+          .in('entry_id', postedIds)
+          .in('account_id', [
+            account120.id,
+            account129.id
+          ]);
+
+      if (oldLinesError) throw oldLinesError;
+
+      if (oldResultLines && oldResultLines.length > 0) {
+        throw new Error(
+          'Les comptes 120 ou 129 possèdent déjà des mouvements validés. Vérification manuelle nécessaire.'
+        );
+      }
+    }
+
+    // 3. Vérifier qu'une clôture n'existe pas déjà
+    const description =
+      `[VOLAMASO-CLOTURE] Clôture exercice ${year}`;
+
+    const { data: existing, error: existingError } =
+      await supabase
+        .from('journal_entries')
+        .select('id')
+        .eq('user_id', currentUser.id)
+        .eq('description', description)
+        .limit(1);
+
+    if (existingError) throw existingError;
+
+    if (existing && existing.length > 0) {
+      throw new Error(
+        'Un brouillon de clôture existe déjà pour cet exercice.'
+      );
+    }
+
+    // 4. Récupérer les écritures validées de l'exercice
+    const { data: entries, error: entriesError } =
+      await supabase
+        .from('journal_entries')
+        .select('id')
+        .eq('user_id', currentUser.id)
+        .eq('status', 'posted')
+        .gte('entry_date', `${year}-01-01`)
+        .lte('entry_date', `${year}-12-31`);
+
+    if (entriesError) throw entriesError;
+
+    if (!entries || entries.length === 0) {
+      throw new Error(
+        'Aucune écriture validée pour cet exercice.'
+      );
+    }
+
+    const entryIds = entries.map(e => e.id);
+
+    // 5. Récupérer les lignes comptables
+    const { data: lines, error: linesError } =
+      await supabase
+        .from('journal_lines')
+        .select('entry_id, account_id, debit, credit')
+        .eq('user_id', currentUser.id)
+        .in('entry_id', entryIds);
+
+    if (linesError) throw linesError;
+
+    if (!lines || lines.length === 0) {
+      throw new Error('Aucune ligne comptable trouvée.');
+    }
+
+    // 6. Récupérer les comptes
+    const accountIds = [
+      ...new Set(lines.map(l => l.account_id))
+    ];
+
+    const { data: accounts, error: accountsError } =
+      await supabase
+        .from('accounting_accounts')
+        .select('id, account_code, account_name')
+        .eq('user_id', currentUser.id)
+        .in('id', accountIds);
+
+    if (accountsError) throw accountsError;
+
+    const accountMap = new Map(
+      (accounts || []).map(a => [a.id, a])
+    );
+
+    // 7. Calculer les soldes des classes 6 et 7
+    const balances = new Map();
+
+    lines.forEach(line => {
+      const account = accountMap.get(line.account_id);
+      if (!account) return;
+
+      const code = String(account.account_code || '');
+
+      if (!code.startsWith('6') &&
+          !code.startsWith('7')) return;
+
+      if (!balances.has(account.id)) {
+        balances.set(account.id, {
+          account,
+          debit: 0,
+          credit: 0
+        });
+      }
+
+      const item = balances.get(account.id);
+      item.debit += Number(line.debit || 0);
+      item.credit += Number(line.credit || 0);
+    });
+
+    const closingLines = [];
+    let totalCharges = 0;
+    let totalProduits = 0;
+    let lineNumber = 1;
+
+    // 8. Clôturer les charges et les produits
+    balances.forEach(item => {
+      const code = String(item.account.account_code);
+      const solde = item.debit - item.credit;
+
+      if (code.startsWith('6')) {
+        if (solde < -0.000001) {
+          throw new Error(
+            'Solde créditeur anormal sur le compte ' + code
+          );
+        }
+
+        if (solde > 0.000001) {
+          closingLines.push({
+            user_id: currentUser.id,
+            account_id: item.account.id,
+            line_number: lineNumber++,
+            description: 'Clôture des charges ' + year,
+            debit: 0,
+            credit: solde
+          });
+
+          totalCharges += solde;
+        }
+      }
+
+      if (code.startsWith('7')) {
+        if (solde > 0.000001) {
+          throw new Error(
+            'Solde débiteur anormal sur le compte ' + code
+          );
+        }
+
+        if (solde < -0.000001) {
+          const montant = Math.abs(solde);
+
+          closingLines.push({
+            user_id: currentUser.id,
+            account_id: item.account.id,
+            line_number: lineNumber++,
+            description: 'Clôture des produits ' + year,
+            debit: montant,
+            credit: 0
+          });
+
+          totalProduits += montant;
+        }
+      }
+    });
+
+    // 9. Calculer le résultat
+    const resultat = totalProduits - totalCharges;
+
+    if (totalCharges <= 0 && totalProduits <= 0) {
+      throw new Error(
+        'Aucune charge ou produit à clôturer.'
+      );
+    }
+
+    // 10. Ajouter le résultat au compte 120 ou 129
+    if (resultat > 0.000001) {
+      closingLines.push({
+        user_id: currentUser.id,
+        account_id: account120.id,
+        line_number: lineNumber++,
+        description: 'Bénéfice de l’exercice ' + year,
+        debit: 0,
+        credit: resultat
+      });
+    } else if (resultat < -0.000001) {
+      closingLines.push({
+        user_id: currentUser.id,
+        account_id: account129.id,
+        line_number: lineNumber++,
+        description: 'Perte de l’exercice ' + year,
+        debit: Math.abs(resultat),
+        credit: 0
+      });
+    }
+
+    // 11. Vérifier l'équilibre
+    const totalDebit = closingLines.reduce(
+      (sum, l) => sum + l.debit, 0
+    );
+
+    const totalCredit = closingLines.reduce(
+      (sum, l) => sum + l.credit, 0
+    );
+
+    if (Math.abs(totalDebit - totalCredit) > 0.005) {
+      throw new Error(
+        'Écriture non équilibrée. Débit : ' +
+        totalDebit + ' / Crédit : ' + totalCredit
+      );
+    }
+
+    if (closingLines.length < 2) {
+      throw new Error(
+        'Nombre de lignes insuffisant pour la clôture.'
+      );
+    }
+
+    // 12. Générer la référence
+    const { data: reference, error: referenceError } =
+      await supabase.rpc('next_accounting_reference');
+
+    if (referenceError) throw referenceError;
+
+    if (!reference) {
+      throw new Error(
+        'Impossible de générer la référence automatique.'
+      );
+    }
+
+    // 13. Créer l'écriture en BROUILLON
+    const { data: entry, error: entryError } =
+      await supabase
+        .from('journal_entries')
+        .insert({
+          user_id: currentUser.id,
+          entry_date: `${year}-12-31`,
+          journal_code: 'OD',
+          reference: reference,
+          description: description,
+          status: 'draft'
+        })
+        .select('id')
+        .single();
+
+    if (entryError) throw entryError;
+
+    entryId = entry.id;
+
+    // 14. Insérer les lignes
+    const journalLines = closingLines.map(line => ({
+      ...line,
+      entry_id: entryId
+    }));
+
+    const { error: insertLinesError } =
+      await supabase
+        .from('journal_lines')
+        .insert(journalLines);
+
+    if (insertLinesError) {
+      throw insertLinesError;
+    }
+
+    // 15. Actualiser l'historique du Journal
+    if (typeof loadJournalHistory === 'function') {
+      await loadJournalHistory();
+    }
+
+    message.textContent =
+      '✓ Brouillon de clôture ' + year +
+      ' créé. Débit = Crédit = ' +
+      totalDebit.toLocaleString('fr-FR') + ' Ar.';
+
+    executeButton.disabled = true;
+
+  } catch (error) {
+    console.error('Erreur clôture :', error);
+
+    // Supprimer uniquement le brouillon créé
+    // si l'insertion des lignes échoue
+    if (entryId) {
+      await supabase
+        .from('journal_entries')
+        .delete()
+        .eq('id', entryId)
+        .eq('user_id', currentUser.id)
+        .eq('status', 'draft');
+    }
+
+    message.textContent =
+      'Erreur clôture : ' + error.message;
+
+    executeButton.disabled = false;
+  }
+ }
+ 
 // JOURNAL : chargement des comptes
 async function loadJournalAccounts() {
   const selects = document.querySelectorAll('.journal-account');
