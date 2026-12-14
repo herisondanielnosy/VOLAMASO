@@ -3289,6 +3289,9 @@ async function verifierClotureExercice() {
   const message = $('clotureMessage');
   const result = $('clotureResult');
   const button = $('checkClotureBtn');
+  const executeButton = $('executeClotureBtn');
+
+  executeButton.disabled = true;
 
   if (!Number.isInteger(year) || year < 2000 || year > 2100) {
     message.textContent = 'Veuillez saisir une année valide.';
@@ -3296,19 +3299,207 @@ async function verifierClotureExercice() {
   }
 
   button.disabled = true;
-  message.textContent = 'Vérification de l’exercice en cours...';
+  message.textContent = 'Vérification des écritures comptables...';
   result.innerHTML = '';
 
   try {
-    message.textContent = 'Année sélectionnée : ' + year;
-    result.innerHTML =
-      '<p class="empty">Préparation de la vérification comptable...</p>';
+    const dateDebut = `${year}-01-01`;
+    const dateFin = `${year}-12-31`;
+
+    // 1. Récupérer les écritures validées de l'exercice
+    const { data: entries, error: entriesError } = await supabase
+      .from('journal_entries')
+      .select('id')
+      .eq('user_id', currentUser.id)
+      .eq('status', 'posted')
+      .gte('entry_date', dateDebut)
+      .lte('entry_date', dateFin);
+
+    if (entriesError) throw entriesError;
+
+    if (!entries || entries.length === 0) {
+      message.textContent = 'Aucune écriture validée pour cet exercice.';
+      result.innerHTML =
+        '<p class="empty">Aucune donnée comptable à vérifier.</p>';
+      return;
+    }
+
+    const entryIds = entries.map(entry => entry.id);
+
+    // 2. Récupérer les lignes comptables
+    const { data: lines, error: linesError } = await supabase
+      .from('journal_lines')
+      .select('entry_id, account_id, debit, credit')
+      .eq('user_id', currentUser.id)
+      .in('entry_id', entryIds);
+
+    if (linesError) throw linesError;
+
+    if (!lines || lines.length === 0) {
+      throw new Error('Aucune ligne comptable trouvée.');
+    }
+
+    // 3. Récupérer les comptes concernés
+    const accountIds = [
+      ...new Set(lines.map(line => line.account_id))
+    ];
+
+    const { data: accounts, error: accountsError } = await supabase
+      .from('accounting_accounts')
+      .select('id, account_code, account_name, account_name_fr, account_name_mg')
+      .eq('user_id', currentUser.id)
+      .in('id', accountIds);
+
+    if (accountsError) throw accountsError;
+
+    const accountMap = new Map(
+      (accounts || []).map(account => [account.id, account])
+    );
+
+    // 4. Calculer les soldes des classes 6 et 7
+    const balances = new Map();
+
+    lines.forEach(line => {
+      const account = accountMap.get(line.account_id);
+      if (!account) return;
+
+      const code = String(account.account_code || '').trim();
+      const classe = code.charAt(0);
+
+      if (classe !== '6' && classe !== '7') return;
+
+      if (!balances.has(account.id)) {
+        balances.set(account.id, {
+          account,
+          debit: 0,
+          credit: 0
+        });
+      }
+
+      const item = balances.get(account.id);
+      item.debit += Number(line.debit || 0);
+      item.credit += Number(line.credit || 0);
+    });
+
+    const charges = [];
+    const produits = [];
+    let totalCharges = 0;
+    let totalProduits = 0;
+    let anomalies = [];
+
+    balances.forEach(item => {
+      const code = String(item.account.account_code || '').trim();
+      const solde = item.debit - item.credit;
+
+      if (code.startsWith('6')) {
+        if (solde < -0.000001) {
+          anomalies.push(code + ' : solde créditeur anormal');
+        } else if (solde > 0.000001) {
+          charges.push({
+            code,
+            nom: item.account.account_name_fr ||
+                 item.account.account_name_mg ||
+                 item.account.account_name ||
+                 '',
+            montant: solde
+          });
+          totalCharges += solde;
+        }
+      }
+
+      if (code.startsWith('7')) {
+        if (solde > 0.000001) {
+          anomalies.push(code + ' : solde débiteur anormal');
+        } else if (solde < -0.000001) {
+          const montant = Math.abs(solde);
+          produits.push({
+            code,
+            nom: item.account.account_name_fr ||
+                 item.account.account_name_mg ||
+                 item.account.account_name ||
+                 '',
+            montant
+          });
+          totalProduits += montant;
+        }
+      }
+    });
+
+    const resultat = totalProduits - totalCharges;
+    const format = montant =>
+      montant.toLocaleString('fr-FR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + ' Ar';
+
+    const escapeHTML = value =>
+      String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[char]));
+
+    const afficherComptes = (titre, liste) => {
+      if (liste.length === 0) {
+        return `<p>Aucun compte ${titre.toLowerCase()} avec solde.</p>`;
+      }
+
+      return `
+        <h3>${titre}</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Compte</th>
+              <th>Libellé</th>
+              <th>Solde</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${liste.map(item => `
+              <tr>
+                <td>${escapeHTML(item.code)}</td>
+                <td>${escapeHTML(item.nom)}</td>
+                <td>${format(item.montant)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    };
+
+    result.innerHTML = `
+      <h3>Vérification de l'exercice ${year}</h3>
+      <p>Écritures validées : ${entries.length}</p>
+      ${afficherComptes('CHARGES', charges)}
+      ${afficherComptes('PRODUITS', produits)}
+      <hr>
+      <p><strong>Total des charges :</strong> ${format(totalCharges)}</p>
+      <p><strong>Total des produits :</strong> ${format(totalProduits)}</p>
+      <p><strong>Résultat de l'exercice :</strong>
+        ${resultat >= 0 ? 'Bénéfice' : 'Perte'}
+        de ${format(Math.abs(resultat))}
+      </p>
+      ${
+        anomalies.length
+          ? `<p class="message">Anomalies détectées :<br>${anomalies.map(escapeHTML).join('<br>')}</p>`
+          : '<p>Vérification des soldes terminée.</p>'
+      }
+    `;
+
+    message.textContent =
+      'Vérification terminée. Aucune écriture de clôture créée.';
+
   } catch (error) {
+    console.error('Erreur clôture :', error);
     message.textContent = 'Erreur : ' + error.message;
+    result.innerHTML = '';
   } finally {
     button.disabled = false;
   }
 }
+ 
 // JOURNAL : chargement des comptes
 async function loadJournalAccounts() {
   const selects = document.querySelectorAll('.journal-account');
