@@ -3278,7 +3278,37 @@ document.querySelectorAll('[data-accounting-page]').forEach(button => {
     }
   });
 });
- 
+ // ======================================
+// CLOTURE DE L'EXERCICE
+// ======================================
+
+$('checkClotureBtn').addEventListener('click', verifierClotureExercice);
+
+async function verifierClotureExercice() {
+  const year = Number($('clotureYear').value);
+  const message = $('clotureMessage');
+  const result = $('clotureResult');
+  const button = $('checkClotureBtn');
+
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    message.textContent = 'Veuillez saisir une année valide.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Vérification de l’exercice en cours...';
+  result.innerHTML = '';
+
+  try {
+    message.textContent = 'Année sélectionnée : ' + year;
+    result.innerHTML =
+      '<p class="empty">Préparation de la vérification comptable...</p>';
+  } catch (error) {
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
 // JOURNAL : chargement des comptes
 async function loadJournalAccounts() {
   const selects = document.querySelectorAll('.journal-account');
