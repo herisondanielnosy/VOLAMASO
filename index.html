@@ -3305,7 +3305,18 @@ async function verifierClotureExercice() {
   try {
     const dateDebut = `${year}-01-01`;
     const dateFin = `${year}-12-31`;
+// Vérifier si une clôture existe déjà pour cet exercice
+const descriptionCloture =
+  `[VOLAMASO-CLOTURE] Clôture exercice ${year}`;
 
+const { data: existingClosure, error: closureError } = await supabase
+  .from('journal_entries')
+  .select('id, status')
+  .eq('user_id', currentUser.id)
+  .eq('description', descriptionCloture)
+  .limit(1);
+
+if (closureError) throw closureError;
     // 1. Récupérer les écritures validées de l'exercice
     const { data: entries, error: entriesError } = await supabase
       .from('journal_entries')
@@ -3488,9 +3499,15 @@ async function verifierClotureExercice() {
       }
     `;
 
-    message.textContent =
-      'Vérification terminée. Aucune écriture de clôture créée.';
-executeButton.disabled = anomalies.length > 0;
+    if (existingClosure && existingClosure.length > 0) {
+  message.textContent =
+    `Un brouillon de clôture existe déjà pour ${year} (statut : ${existingClosure[0].status}).`;
+  executeButton.disabled = true;
+} else {
+  message.textContent =
+    'Vérification terminée. Aucune écriture de clôture créée.';
+  executeButton.disabled = anomalies.length > 0;
+ }
   } catch (error) {
     console.error('Erreur clôture :', error);
     message.textContent = 'Erreur : ' + error.message;
