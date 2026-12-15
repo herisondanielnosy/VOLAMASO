@@ -3971,13 +3971,14 @@ const isDuplicateClosure =
 if (isDuplicateClosure) {
   message.textContent =
     `Une clôture existe déjà pour l'exercice ${year}. ` +
-    'Impossible de créer une deuxième clôture.';
+    'Le bouton de création reste désactivé pour éviter un doublon.';
 } else {
   message.textContent =
     'Erreur clôture : ' + error.message;
 }
 
-executeButton.disabled = false;
+// Ne jamais réactiver la création si une clôture existe déjà.
+executeButton.disabled = isDuplicateClosure;
   }
  }
  
