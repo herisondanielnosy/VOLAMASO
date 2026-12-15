@@ -3654,19 +3654,27 @@ async function creerBrouillonCloture() {
       );
     }
 
-    // 4. Récupérer les écritures validées de l'exercice
-    const { data: entries, error: entriesError } =
-      await supabase
+    
+    // 4. Récupérer toutes les écritures validées
+    // de l'exercice avec pagination
+    const entries = await fetchAllPages(() =>
+      supabase
         .from('journal_entries')
         .select('id')
         .eq('user_id', currentUser.id)
         .eq('status', 'posted')
         .gte('entry_date', `${year}-01-01`)
-        .lte('entry_date', `${year}-12-31`);
-
-    if (entriesError) throw entriesError;
+        .lte('entry_date', `${year}-12-31`)
+        .order('id', { ascending: true })
+    );
 
     if (!entries || entries.length === 0) {
+      throw new Error(
+        'Aucune écriture validée pour cet exercice.'
+      );
+    }
+
+    const entryIds = entries.map(e => e.id);  {
       throw new Error(
         'Aucune écriture validée pour cet exercice.'
       );
