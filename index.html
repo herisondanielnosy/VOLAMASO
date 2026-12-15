@@ -3654,8 +3654,7 @@ async function creerBrouillonCloture() {
       );
     }
 
-    
-    // 4. Récupérer toutes les écritures validées
+        // 4. Récupérer toutes les écritures validées
     // de l'exercice avec pagination
     const entries = await fetchAllPages(() =>
       supabase
@@ -3674,26 +3673,32 @@ async function creerBrouillonCloture() {
       );
     }
 
-    const entryIds = entries.map(e => e.id);  {
-      throw new Error(
-        'Aucune écriture validée pour cet exercice.'
-      );
-    }
-
     const entryIds = entries.map(e => e.id);
 
     // 5. Récupérer les lignes comptables
-    const { data: lines, error: linesError } =
-      await supabase
-        .from('journal_lines')
-        .select('entry_id, account_id, debit, credit')
-        .eq('user_id', currentUser.id)
-        .in('entry_id', entryIds);
+    // par groupes de 500 avec pagination
+    const lines = [];
 
-    if (linesError) throw linesError;
+    for (let i = 0; i < entryIds.length; i += 500) {
+      const chunkIds = entryIds.slice(i, i + 500);
+
+      const chunkLines = await fetchAllPages(() =>
+        supabase
+          .from('journal_lines')
+          .select('entry_id, account_id, debit, credit')
+          .eq('user_id', currentUser.id)
+          .in('entry_id', chunkIds)
+          .order('entry_id', { ascending: true })
+          .order('line_number', { ascending: true })
+      );
+
+      lines.push(...chunkLines);
+    }
 
     if (!lines || lines.length === 0) {
-      throw new Error('Aucune ligne comptable trouvée.');
+      throw new Error(
+        'Aucune ligne comptable trouvée.'
+      );
     }
 
     // 6. Récupérer les comptes
