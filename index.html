@@ -3912,14 +3912,28 @@ let linesInserted = false;
 linesInserted = true;
    
     // 15. Actualiser l'historique du Journal
-    if (typeof loadJournalHistory === 'function') {
-      await loadJournalHistory();
-    }
+let historyRefreshFailed = false;
+
+if (typeof loadJournalHistory === 'function') {
+  try {
+    await loadJournalHistory();
+  } catch (refreshError) {
+    historyRefreshFailed = true;
+
+    console.error(
+      'Brouillon créé, mais actualisation de l’historique échouée :',
+      refreshError
+    );
+  }
+}
 
     message.textContent =
-      '✓ Brouillon de clôture ' + year +
-      ' créé. Débit = Crédit = ' +
-      totalDebit.toLocaleString('fr-FR') + ' Ar.';
+  '✓ Brouillon de clôture ' + year +
+  ' créé. Débit = Crédit = ' +
+  totalDebit.toLocaleString('fr-FR') + ' Ar.' +
+  (historyRefreshFailed
+    ? ' Actualisation de l’historique échouée. Rechargez la page.'
+    : '');
 
     executeButton.disabled = true;
 
