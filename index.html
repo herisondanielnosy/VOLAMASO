@@ -3956,16 +3956,20 @@ if (typeof loadJournalHistory === 'function') {
   error.details,
   error.hint
 ].filter(Boolean).join(' ');
-
 const isDuplicateClosure =
-  error.code === '23505' &&
   (
-    errorText.includes(
-      'journal_entries_unique_volamaso_closure_year'
-    ) ||
-    errorText.includes(
-      'journal_entries_unique_volamaso_closure'
+    error.code === '23505' &&
+    (
+      errorText.includes(
+        'journal_entries_unique_volamaso_closure_year'
+      ) ||
+      errorText.includes(
+        'journal_entries_unique_volamaso_closure'
+      )
     )
+  ) ||
+  errorText.includes(
+    'Un brouillon de clôture existe déjà pour cet exercice.'
   );
 
 if (isDuplicateClosure) {
