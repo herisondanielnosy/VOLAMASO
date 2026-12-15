@@ -3569,19 +3569,22 @@ async function creerBrouillonCloture() {
       );
     }
 
-    // 2. Vérifier qu'aucun mouvement validé
-    // n'existe déjà sur 120 et 129
-    const { data: allPosted, error: postedError } =
+
+    // 2. Vérifier les mouvements validés
+    // des comptes 120 et 129 pour cet exercice uniquement
+    const { data: yearPosted, error: postedError } =
       await supabase
         .from('journal_entries')
         .select('id')
         .eq('user_id', currentUser.id)
-        .eq('status', 'posted');
+        .eq('status', 'posted')
+        .gte('entry_date', `${year}-01-01`)
+        .lte('entry_date', `${year}-12-31`);
 
     if (postedError) throw postedError;
 
-    if (allPosted && allPosted.length > 0) {
-      const postedIds = allPosted.map(e => e.id);
+    if (yearPosted && yearPosted.length > 0) {
+      const postedIds = yearPosted.map(e => e.id);
 
       const { data: oldResultLines, error: oldLinesError } =
         await supabase
@@ -3598,10 +3601,11 @@ async function creerBrouillonCloture() {
 
       if (oldResultLines && oldResultLines.length > 0) {
         throw new Error(
-          'Les comptes 120 ou 129 possèdent déjà des mouvements validés. Vérification manuelle nécessaire.'
+          'Les comptes 120 ou 129 possèdent déjà des mouvements validés pour cet exercice. Vérification manuelle nécessaire.'
         );
       }
     }
+   
 
     // 3. Vérifier qu'une clôture n'existe pas déjà
     const description =
