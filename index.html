@@ -3597,41 +3597,51 @@ async function creerBrouillonCloture() {
     }
 
 
+    
     // 2. Vérifier les mouvements validés
-    // des comptes 120 et 129 pour cet exercice uniquement
-    const { data: yearPosted, error: postedError } =
-      await supabase
+    // des comptes 120 et 129 pour cet exercice
+    // avec pagination
+
+    const yearPosted = await fetchAllPages(() =>
+      supabase
         .from('journal_entries')
         .select('id')
         .eq('user_id', currentUser.id)
         .eq('status', 'posted')
         .gte('entry_date', `${year}-01-01`)
-        .lte('entry_date', `${year}-12-31`);
-
-    if (postedError) throw postedError;
+        .lte('entry_date', `${year}-12-31`)
+        .order('id', { ascending: true })
+    );
 
     if (yearPosted && yearPosted.length > 0) {
       const postedIds = yearPosted.map(e => e.id);
 
-      const { data: oldResultLines, error: oldLinesError } =
-        await supabase
-          .from('journal_lines')
-          .select('account_id')
-          .eq('user_id', currentUser.id)
-          .in('entry_id', postedIds)
-          .in('account_id', [
-            account120.id,
-            account129.id
-          ]);
+      // Vérifier les mouvements par groupes de 500
+      for (let i = 0; i < postedIds.length; i += 500) {
+        const chunkIds = postedIds.slice(i, i + 500);
 
-      if (oldLinesError) throw oldLinesError;
-
-      if (oldResultLines && oldResultLines.length > 0) {
-        throw new Error(
-          'Les comptes 120 ou 129 possèdent déjà des mouvements validés pour cet exercice. Vérification manuelle nécessaire.'
+        const oldResultLines = await fetchAllPages(() =>
+          supabase
+            .from('journal_lines')
+            .select('account_id')
+            .eq('user_id', currentUser.id)
+            .in('entry_id', chunkIds)
+            .in('account_id', [
+              account120.id,
+              account129.id
+            ])
+            .order('entry_id', { ascending: true })
+            .order('line_number', { ascending: true })
         );
+
+        if (oldResultLines && oldResultLines.length > 0) {
+          throw new Error(
+            'Les comptes 120 ou 129 possèdent déjà des mouvements validés pour cet exercice. Vérification manuelle nécessaire.'
+          );
+        }
       }
     }
+   
    
 
     // 3. Vérifier qu'une clôture n'existe pas déjà
