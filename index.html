@@ -3879,10 +3879,33 @@ async function creerBrouillonCloture() {
         .eq('status', 'draft');
     }
 
-    message.textContent =
-      'Erreur clôture : ' + error.message;
+    const errorText = [
+  error.message,
+  error.details,
+  error.hint
+].filter(Boolean).join(' ');
 
-    executeButton.disabled = false;
+const isDuplicateClosure =
+  error.code === '23505' &&
+  (
+    errorText.includes(
+      'journal_entries_unique_volamaso_closure_year'
+    ) ||
+    errorText.includes(
+      'journal_entries_unique_volamaso_closure'
+    )
+  );
+
+if (isDuplicateClosure) {
+  message.textContent =
+    `Une clôture existe déjà pour l'exercice ${year}. ` +
+    'Impossible de créer une deuxième clôture.';
+} else {
+  message.textContent =
+    'Erreur clôture : ' + error.message;
+}
+
+executeButton.disabled = false;
   }
  }
  
