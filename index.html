@@ -1426,8 +1426,36 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
       Cliquez sur Actualiser pour afficher les produits.
     </p>
   </div>
+ <hr>
+
+<h3>➕ Ajouter un produit</h3>
+
+<div class="form-group">
+  <label for="produitNom">Nom du produit</label>
+  <input type="text" id="produitNom" placeholder="Nom du produit">
+</div>
+
+<div class="form-group">
+  <label for="produitPrixAchat">Prix d'achat (Ar)</label>
+  <input type="number" id="produitPrixAchat" min="0" step="0.01" value="0">
+</div>
+
+<div class="form-group">
+  <label for="produitPrixVente">Prix de vente (Ar)</label>
+  <input type="number" id="produitPrixVente" min="0" step="0.01" value="0">
+</div>
+
+<div class="form-group">
+  <label for="produitQuantite">Quantité initiale</label>
+  <input type="number" id="produitQuantite" min="0" step="0.01" value="0">
+</div>
+
+<button class="primary" type="button" id="ajouterProduitBtn">
+  Enregistrer le produit
+</button>
+
+<p id="produitMessage" class="message"></p>
 </section>
- 
  
 <section class="section hidden" id="amortissementContent">
   <h2>🧮 Gestion des amortissements</h2>
