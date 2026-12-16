@@ -3439,6 +3439,7 @@ document.querySelectorAll('[data-accounting-page]').forEach(button => {
    const resultat = document.getElementById('resultatContent');
     const amortissement = document.getElementById('amortissementContent');
     const cloture = document.getElementById('clotureContent');
+   const inventaire = document.getElementById('inventaireContent');
     journal.classList.add('hidden');
     grandLivre.classList.add('hidden');
     balance.classList.add('hidden');
@@ -3446,6 +3447,7 @@ document.querySelectorAll('[data-accounting-page]').forEach(button => {
    resultat.classList.add('hidden');
     amortissement.classList.add('hidden');
     cloture.classList.add('hidden');
+   inventaire.classList.add('hidden');
     if (page === 'journal') {
       journal.classList.remove('hidden');
     } else if (page === 'grandLivre') {
@@ -3462,6 +3464,8 @@ document.querySelectorAll('[data-accounting-page]').forEach(button => {
   loadAmortissementAccounts();
 } else if (page === 'cloture') {
   cloture.classList.remove('hidden');
+} else if (page === 'inventaire') {
+  inventaire.classList.remove('hidden');
     }
   });
 });
