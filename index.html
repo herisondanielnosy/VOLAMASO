@@ -349,6 +349,56 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 .amortissement-table tbody tr:hover {
   background: #e5f4ef;
 }
+
+
+/* ======================================
+   BILAN ET CLOTURE - CELLULES SEPAREES
+====================================== */
+
+#bilanList,
+#clotureResult {
+  width: 100%;
+  margin-top: 18px;
+  overflow-x: auto;
+}
+
+#bilanList .data-table,
+#clotureResult table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  table-layout: auto;
+  background: #ffffff;
+  font-size: 13px;
+}
+
+#bilanList .data-table th,
+#bilanList .data-table td,
+#clotureResult table th,
+#clotureResult table td {
+  border: 1.5px solid #172b49;
+  padding: 12px 10px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+#bilanList .data-table th,
+#clotureResult table th {
+  background: #172b49;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+#bilanList .data-table tbody tr:nth-child(even),
+#clotureResult table tbody tr:nth-child(even) {
+  background: #f1f5f9;
+}
+
+#bilanList .data-table tbody tr:hover,
+#clotureResult table tbody tr:hover {
+  background: #e5f4ef;
+}
+ 
  
 </style>
 </head>
