@@ -1374,6 +1374,38 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   </div>
 </section>
  
+<section class="section hidden" id="resultatContent">
+  <h2>📈 COMPTE DE RÉSULTAT</h2>
+
+  <p class="smallnote">
+    Présentation des charges et des produits de l'exercice.
+  </p>
+
+  <div class="grid2">
+    <div class="field">
+      <label for="resultatDateFrom">Date début</label>
+      <input type="date" id="resultatDateFrom">
+    </div>
+
+    <div class="field">
+      <label for="resultatDateTo">Date fin</label>
+      <input type="date" id="resultatDateTo">
+    </div>
+  </div>
+
+  <button type="button" class="primary full" id="loadResultatBtn">
+    🔍 Générer le Compte de résultat
+  </button>
+
+  <p id="resultatMessage" class="message"></p>
+
+  <div id="resultatList">
+    <p class="empty">
+      Sélectionnez les dates puis générez le Compte de résultat.
+    </p>
+  </div>
+</section>
+ 
 <section class="section hidden" id="amortissementContent">
   <h2>🧮 Gestion des amortissements</h2>
 
