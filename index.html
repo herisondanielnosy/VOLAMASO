@@ -3591,12 +3591,30 @@ if (closureError) throw closureError;
       }
     `;
 
-    if (existingClosure && existingClosure.length > 0) {
-  message.textContent =
-    `Un brouillon de clôture existe déjà pour ${year} (statut : ${existingClosure[0].status}).`;
+    
+if (existingClosure && existingClosure.length > 0) {
+  const closureStatus = existingClosure[0].status;
+
+  if (closureStatus === 'posted') {
+    message.textContent =
+      `L'exercice ${year} est déjà clôturé et validé.`;
+  } else if (closureStatus === 'draft') {
+    message.textContent =
+      `Un brouillon de clôture existe déjà pour ${year}.`;
+  } else {
+    message.textContent =
+      `Une clôture existe déjà pour ${year} (statut : ${closureStatus}).`;
+  }
+
   executeButton.disabled = true;
-     validateButton.disabled =
-  existingClosure[0].status !== 'draft';
+  validateButton.disabled = closureStatus !== 'draft';
+
+} else {
+  message.textContent =
+    'Vérification terminée. Aucune écriture de clôture créée.';
+  executeButton.disabled = anomalies.length > 0;
+                                                           }
+   
 } else {
   message.textContent =
     'Vérification terminée. Aucune écriture de clôture créée.';
