@@ -7379,6 +7379,75 @@ async function loadInventaire() {
 }
 $('loadInventaireBtn').addEventListener('click', loadInventaire);
  
+async function ajouterProduit() {
+  const button = $('ajouterProduitBtn');
+  const message = $('produitMessage');
+
+  const name = $('produitNom').value.trim();
+  const purchasePrice = Number($('produitPrixAchat').value);
+  const salePrice = Number($('produitPrixVente').value);
+  const quantity = Number($('produitQuantite').value);
+
+  if (!currentUser) {
+    message.textContent = 'Utilisateur non connecté.';
+    return;
+  }
+
+  if (!name) {
+    message.textContent = 'Veuillez saisir le nom du produit.';
+    return;
+  }
+
+  if (
+    $('produitPrixAchat').value === '' ||
+    $('produitPrixVente').value === '' ||
+    $('produitQuantite').value === '' ||
+    !Number.isFinite(purchasePrice) ||
+    !Number.isFinite(salePrice) ||
+    !Number.isFinite(quantity) ||
+    purchasePrice < 0 ||
+    salePrice < 0 ||
+    quantity < 0
+  ) {
+    message.textContent = 'Veuillez vérifier les valeurs saisies.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Enregistrement en cours...';
+
+  try {
+    const { error } = await supabase
+      .from('products')
+      .insert({
+        user_id: currentUser.id,
+        name: name,
+        purchase_price: purchasePrice,
+        sale_price: salePrice,
+        stock_quantity: quantity
+      });
+
+    if (error) throw error;
+
+    $('produitNom').value = '';
+    $('produitPrixAchat').value = '0';
+    $('produitPrixVente').value = '0';
+    $('produitQuantite').value = '0';
+
+    await loadInventaire();
+
+    message.textContent = 'Produit enregistré avec succès !';
+
+  } catch (error) {
+    console.error('Erreur ajout produit:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$('ajouterProduitBtn').addEventListener('click', ajouterProduit);
+ 
 $('logoutBtn').addEventListener('click',async() => {
   try {
     const {error} = await supabase.auth.signOut();
