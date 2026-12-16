@@ -1391,6 +1391,9 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 <button type="button" class="primary full" id="executeClotureBtn" disabled>
   📝 Créer le brouillon de clôture
 </button>
+  <button type="button" class="primary full" id="validateClotureBtn" disabled>
+  ✅ Valider la clôture
+  </button>
  </section>
  
 </section>
@@ -3985,6 +3988,90 @@ if (isDuplicateClosure) {
 executeButton.disabled = isDuplicateClosure;
   }
  }
+
+ 
+// ======================================
+// VALIDATION DU BROUILLON DE CLOTURE
+// ======================================
+
+$('validateClotureBtn').addEventListener(
+  'click',
+  validerBrouillonCloture
+);
+
+async function validerBrouillonCloture() {
+  const year = Number($('clotureYear').value);
+  const message = $('clotureMessage');
+  const button = $('validateClotureBtn');
+
+  if (!currentUser) {
+    message.textContent = 'Veuillez vous connecter.';
+    return;
+  }
+
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    message.textContent = 'Année invalide.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Validation sécurisée de la clôture en cours...';
+
+  try {
+    const description =
+      `[VOLAMASO-CLOTURE] Clôture exercice ${year}`;
+
+    const { data: entry, error: entryError } = await supabase
+      .from('journal_entries')
+      .select('id, status')
+      .eq('user_id', currentUser.id)
+      .eq('description', description)
+      .maybeSingle();
+
+    if (entryError) throw entryError;
+
+    if (!entry || entry.status !== 'draft') {
+      throw new Error(
+        'Aucun brouillon de clôture à valider pour cet exercice.'
+      );
+    }
+
+    const { data, error } = await supabase.rpc(
+      'valider_cloture_exercice',
+      { p_journal_entry_id: entry.id }
+    );
+
+    if (error) throw error;
+
+    if (!data || data.success !== true) {
+      throw new Error(
+        'La validation n’a pas été confirmée par le serveur.'
+      );
+    }
+
+    message.textContent =
+      '✓ Clôture ' + data.fiscal_year +
+      ' validée. Charges : ' +
+      Number(data.expenses).toLocaleString('fr-FR') +
+      ' Ar ; produits : ' +
+      Number(data.products).toLocaleString('fr-FR') +
+      ' Ar ; résultat : ' +
+      (Number(data.result) < 0 ? 'Perte de ' : 'Bénéfice de ') +
+      Math.abs(Number(data.result)).toLocaleString('fr-FR') +
+      ' Ar.';
+
+    if (typeof loadJournalHistory === 'function') {
+      await loadJournalHistory();
+    }
+
+  } catch (error) {
+    console.error('Erreur validation clôture :', error);
+    message.textContent =
+      'Échec de validation : ' + error.message;
+    button.disabled = false;
+  }
+}
+ 
  
 // JOURNAL : chargement des comptes
 async function loadJournalAccounts() {
