@@ -7497,7 +7497,71 @@ async function ajouterProduit() {
 }
 
 $('ajouterProduitBtn').addEventListener('click', ajouterProduit);
- 
+ async function enregistrerMouvementStock() {
+  const button = $('enregistrerMouvementBtn');
+  const message = $('mouvementMessage');
+
+  const productId = $('mouvementProduit').value;
+  const movementType = $('mouvementType').value;
+  const quantityValue = $('mouvementQuantite').value;
+  const quantity = Number(quantityValue);
+  const reason = $('mouvementMotif').value.trim();
+
+  if (!currentUser) {
+    message.textContent = 'Utilisateur non connecté.';
+    return;
+  }
+
+  if (!productId) {
+    message.textContent = 'Veuillez choisir un produit.';
+    return;
+  }
+
+  if (
+    quantityValue === '' ||
+    !Number.isFinite(quantity) ||
+    quantity <= 0
+  ) {
+    message.textContent = 'Veuillez saisir une quantité valide.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Enregistrement du mouvement...';
+
+  try {
+    const { data, error } = await supabase.rpc(
+      'enregistrer_mouvement_stock',
+      {
+        p_product_id: productId,
+        p_movement_type: movementType,
+        p_quantity: quantity,
+        p_reason: reason || null
+      }
+    );
+
+    if (error) throw error;
+
+    $('mouvementQuantite').value = '';
+    $('mouvementMotif').value = '';
+
+    await loadInventaire();
+
+    message.textContent =
+      `Mouvement enregistré avec succès. Nouveau stock : ${data}`;
+
+  } catch (error) {
+    console.error('Erreur mouvement stock:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$('enregistrerMouvementBtn').addEventListener(
+  'click',
+  enregistrerMouvementStock
+);
 $('logoutBtn').addEventListener('click',async() => {
   try {
     const {error} = await supabase.auth.signOut();
