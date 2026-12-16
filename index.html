@@ -3615,11 +3615,6 @@ if (existingClosure && existingClosure.length > 0) {
   executeButton.disabled = anomalies.length > 0;
                                                            }
    
-} else {
-  message.textContent =
-    'Vérification terminée. Aucune écriture de clôture créée.';
-  executeButton.disabled = anomalies.length > 0;
- }
   } catch (error) {
     console.error('Erreur clôture :', error);
     message.textContent = 'Erreur : ' + error.message;
