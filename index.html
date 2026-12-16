@@ -7340,7 +7340,17 @@ async function loadInventaire() {
       .order('name');
 
     if (error) throw error;
+const mouvementSelect = $('mouvementProduit');
 
+if (mouvementSelect) {
+  mouvementSelect.innerHTML =
+    '<option value="">Choisir un produit</option>' +
+    products.map(product => `
+      <option value="${product.id}">
+        ${product.name} (Stock : ${Number(product.stock_quantity || 0)})
+      </option>
+    `).join('');
+}
     if (!products || products.length === 0) {
       list.innerHTML =
         '<p class="empty">Aucun produit enregistré.</p>';
