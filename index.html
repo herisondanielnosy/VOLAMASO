@@ -7350,21 +7350,25 @@ async function loadInventaire() {
         <p>Valeur totale du stock : ${formatMoney(totalValue)}</p>
       </div>
 
-      <div class="card">
-        <table>
-          <thead>
-            <tr>
-              <th>Produit</th>
-              <th>Quantité</th>
-              <th>Prix achat</th>
-              <th>Prix vente</th>
-              <th>Valeur stock</th>
-              <th>État</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
+      
+<div class="card">
+  <div style="width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch;">
+    <table style="min-width:760px; width:100%; border-collapse:collapse;">
+      <thead>
+        <tr>
+          <th>Produit</th>
+          <th>Quantité</th>
+          <th>Prix achat</th>
+          <th>Prix vente</th>
+          <th>Valeur stock</th>
+          <th>État</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>
+</div>
+
     `;
 
     message.textContent =
