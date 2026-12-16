@@ -3293,7 +3293,8 @@ async function verifierClotureExercice() {
   const result = $('clotureResult');
   const button = $('checkClotureBtn');
   const executeButton = $('executeClotureBtn');
-
+const validateButton = $('validateClotureBtn');
+validateButton.disabled = true;
   executeButton.disabled = true;
 
   if (!Number.isInteger(year) || year < 2000 || year > 2100) {
@@ -3506,6 +3507,8 @@ if (closureError) throw closureError;
   message.textContent =
     `Un brouillon de clôture existe déjà pour ${year} (statut : ${existingClosure[0].status}).`;
   executeButton.disabled = true;
+     validateButton.disabled =
+  existingClosure[0].status !== 'draft';
 } else {
   message.textContent =
     'Vérification terminée. Aucune écriture de clôture créée.';
