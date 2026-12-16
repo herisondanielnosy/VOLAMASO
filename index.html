@@ -438,6 +438,43 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   }
 }
  
+/* CLOTURE - ADAPTATION MOBILE */
+@media screen and (max-width: 600px) {
+  #clotureResult {
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  #clotureResult table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    font-size: 11px;
+  }
+
+  #clotureResult table th,
+  #clotureResult table td {
+    padding: 9px 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #clotureResult table th:nth-child(1),
+  #clotureResult table td:nth-child(1) {
+    width: 18%;
+  }
+
+  #clotureResult table th:nth-child(2),
+  #clotureResult table td:nth-child(2) {
+    width: 42%;
+  }
+
+  #clotureResult table th:nth-child(3),
+  #clotureResult table td:nth-child(3) {
+    width: 40%;
+  }
+}
+ 
 </style>
 </head>
 <body>
