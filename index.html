@@ -7014,6 +7014,12 @@ async function loadResultat() {
   const message = $('resultatMessage');
   const list = $('resultatList');
 
+  const formatMoney = value =>
+    Number(value).toLocaleString('fr-FR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }) + ' Ar';
+ 
   if (!currentUser) {
     message.textContent = 'Utilisateur non connecté.';
     return;
