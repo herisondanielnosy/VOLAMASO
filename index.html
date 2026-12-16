@@ -400,6 +400,44 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 }
  
  
+/* BILAN - ADAPTATION MOBILE */
+@media screen and (max-width: 600px) {
+  #bilanList {
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  #bilanList .data-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    font-size: 11px;
+  }
+
+  #bilanList .data-table th,
+  #bilanList .data-table td {
+    padding: 9px 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+
+  #bilanList .data-table th:nth-child(1),
+  #bilanList .data-table td:nth-child(1) {
+    width: 18%;
+  }
+
+  #bilanList .data-table th:nth-child(2),
+  #bilanList .data-table td:nth-child(2) {
+    width: 42%;
+  }
+
+  #bilanList .data-table th:nth-child(3),
+  #bilanList .data-table td:nth-child(3) {
+    width: 40%;
+  }
+}
+ 
 </style>
 </head>
 <body>
