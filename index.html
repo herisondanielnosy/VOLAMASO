@@ -7007,6 +7007,205 @@ const resultText = resultReliable
   'click',
   loadBilan
 );
+
+
+async function loadResultat() {
+  const button = $('loadResultatBtn');
+  const message = $('resultatMessage');
+  const list = $('resultatList');
+
+  if (!currentUser) {
+    message.textContent = 'Utilisateur non connecté.';
+    return;
+  }
+
+  const dateFrom = $('resultatDateFrom').value;
+  const dateTo = $('resultatDateTo').value;
+
+  if (!dateFrom || !dateTo || dateFrom > dateTo) {
+    message.textContent = 'Veuillez choisir une période valide.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Calcul du Compte de résultat...';
+  list.innerHTML = '';
+
+  try {
+    const { data: entries, error: entriesError } = await supabase
+      .from('journal_entries')
+      .select('id, description')
+      .eq('user_id', currentUser.id)
+      .eq('status', 'posted')
+      .gte('entry_date', dateFrom)
+      .lte('entry_date', dateTo);
+
+    if (entriesError) throw entriesError;
+
+    const operationalEntries = (entries || []).filter(entry =>
+      !String(entry.description || '').startsWith('[VOLAMASO-CLOTURE]')
+    );
+
+    if (operationalEntries.length === 0) {
+      list.innerHTML =
+        '<p class="empty">Aucune écriture opérationnelle validée pour cette période.</p>';
+      message.textContent = 'Aucune donnée comptable.';
+      return;
+    }
+
+    const entryIds = operationalEntries.map(entry => entry.id);
+
+    const { data: lines, error: linesError } = await supabase
+      .from('journal_lines')
+      .select('entry_id, account_id, debit, credit')
+      .eq('user_id', currentUser.id)
+      .in('entry_id', entryIds);
+
+    if (linesError) throw linesError;
+
+    const accountIds = [...new Set(
+      (lines || []).map(line => line.account_id)
+    )];
+
+    const { data: accounts, error: accountsError } = await supabase
+      .from('accounting_accounts')
+      .select(
+        'id, account_code, account_name, account_name_fr, account_name_mg'
+      )
+      .eq('user_id', currentUser.id)
+      .in('id', accountIds);
+
+    if (accountsError) throw accountsError;
+
+    const accountMap = new Map(
+      (accounts || []).map(account => [account.id, account])
+    );
+
+    const balances = new Map();
+
+    (lines || []).forEach(line => {
+      const account = accountMap.get(line.account_id);
+      if (!account) return;
+
+      const code = String(account.account_code || '').trim();
+      const debit = Number(line.debit || 0);
+      const credit = Number(line.credit || 0);
+
+      if (!code.startsWith('6') && !code.startsWith('7')) return;
+
+      if (!balances.has(account.id)) {
+        balances.set(account.id, {
+          account,
+          debit: 0,
+          credit: 0
+        });
+      }
+
+      const item = balances.get(account.id);
+      item.debit += debit;
+      item.credit += credit;
+    });
+
+    const charges = [];
+    const produits = [];
+
+    balances.forEach(item => {
+      const code = String(item.account.account_code || '').trim();
+      const amount = code.startsWith('6')
+        ? item.debit - item.credit
+        : item.credit - item.debit;
+
+      if (amount <= 0.000001) return;
+
+      const row = {
+        code,
+        name: item.account.account_name_fr ||
+          item.account.account_name_mg ||
+          item.account.account_name ||
+          'Compte sans nom',
+        amount
+      };
+
+      if (code.startsWith('6')) charges.push(row);
+      if (code.startsWith('7')) produits.push(row);
+    });
+
+    charges.sort((a, b) => a.code.localeCompare(b.code));
+    produits.sort((a, b) => a.code.localeCompare(b.code));
+
+    const totalCharges = charges.reduce((sum, row) => sum + row.amount, 0);
+    const totalProduits = produits.reduce((sum, row) => sum + row.amount, 0);
+    const resultat = totalProduits - totalCharges;
+
+    const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[char]);
+
+    const renderRows = (rows, emptyText) => rows.length
+      ? rows.map(row => `
+          <tr>
+            <td>${safe(row.code)}</td>
+            <td>${safe(row.name)}</td>
+            <td style="text-align:right">${formatMoney(row.amount)}</td>
+          </tr>
+        `).join('')
+      : `<tr><td colspan="3">${emptyText}</td></tr>`;
+
+    list.innerHTML = `
+      <div class="card">
+        <h3>CHARGES</h3>
+        <table>
+          <thead>
+            <tr><th>Compte</th><th>Libellé</th><th>Montant</th></tr>
+          </thead>
+          <tbody>${renderRows(charges, 'Aucune charge.')}</tbody>
+          <tfoot>
+            <tr><th colspan="2">TOTAL CHARGES</th>
+            <th>${formatMoney(totalCharges)}</th></tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>PRODUITS</h3>
+        <table>
+          <thead>
+            <tr><th>Compte</th><th>Libellé</th><th>Montant</th></tr>
+          </thead>
+          <tbody>${renderRows(produits, 'Aucun produit.')}</tbody>
+          <tfoot>
+            <tr><th colspan="2">TOTAL PRODUITS</th>
+            <th>${formatMoney(totalProduits)}</th></tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>RÉSULTAT DE L'EXERCICE</h3>
+        <p>Total Produits : ${formatMoney(totalProduits)}</p>
+        <p>Total Charges : ${formatMoney(totalCharges)}</p>
+        <h3>${resultat >= 0 ? 'BÉNÉFICE' : 'PERTE'} :
+          ${formatMoney(Math.abs(resultat))}</h3>
+      </div>
+    `;
+
+    message.textContent =
+      `Compte de résultat généré du ${dateFrom} au ${dateTo}.`;
+
+  } catch (error) {
+    console.error('Erreur Compte de résultat:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$('loadResultatBtn').addEventListener('click', loadResultat);
+ 
  
 $('logoutBtn').addEventListener('click',async() => {
   try {
