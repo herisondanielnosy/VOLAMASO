@@ -7604,6 +7604,9 @@ async function chargerProduitPourModification(productId) {
 
     $('annulerEditionProduitBtn').style.display = 'inline-block';
 
+$('ajouterProduitBtn').style.display = 'none';
+$('modifierProduitBtn').style.display = 'inline-block';
+   
   } catch (error) {
     console.error('Erreur chargement produit:', error);
     message.textContent = 'Erreur : ' + error.message;
