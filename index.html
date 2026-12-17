@@ -7635,6 +7635,8 @@ $('annulerEditionProduitBtn').addEventListener('click', () => {
   $('ajouterProduitBtn').disabled = false;
   $('ajouterProduitBtn').textContent = 'Enregistrer le produit';
   $('annulerEditionProduitBtn').style.display = 'none';
+ $('modifierProduitBtn').style.display = 'none';
+$('ajouterProduitBtn').style.display = 'inline-block';
 });
  
  async function enregistrerMouvementStock() {
