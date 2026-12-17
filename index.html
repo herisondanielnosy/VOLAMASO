@@ -7556,6 +7556,75 @@ async function ajouterProduit() {
 }
 
 $('ajouterProduitBtn').addEventListener('click', ajouterProduit);
+ 
+async function chargerProduitPourModification(productId) {
+  const message = $('modeEditionProduit');
+
+  if (!currentUser) {
+    message.textContent = 'Utilisateur non connecté.';
+    return;
+  }
+
+  message.textContent = 'Chargement du produit...';
+
+  try {
+    const { data: product, error } = await supabase
+      .from('products')
+      .select('id, name, purchase_price, sale_price, stock_quantity')
+      .eq('id', productId)
+      .eq('user_id', currentUser.id)
+      .single();
+
+    if (error) throw error;
+
+    $('produitIdEdition').value = product.id;
+    $('produitNom').value = product.name;
+    $('produitPrixAchat').value = product.purchase_price ?? 0;
+    $('produitPrixVente').value = product.sale_price ?? 0;
+
+    // Tsy ovaina ny stock.
+    $('produitQuantite').value = product.stock_quantity ?? 0;
+    $('produitQuantite').disabled = true;
+
+    $('modeEditionProduit').textContent =
+      'Modification du produit : ' + product.name;
+
+    $('ajouterProduitBtn').disabled = true;
+    $('ajouterProduitBtn').textContent =
+      'Modification en préparation';
+
+    $('annulerEditionProduitBtn').style.display = 'inline-block';
+
+  } catch (error) {
+    console.error('Erreur chargement produit:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  }
+}
+
+$('inventaireList').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-edit-produit]');
+
+  if (!button) return;
+
+  await chargerProduitPourModification(
+    button.dataset.editProduit
+  );
+});
+
+$('annulerEditionProduitBtn').addEventListener('click', () => {
+  $('produitIdEdition').value = '';
+  $('produitNom').value = '';
+  $('produitPrixAchat').value = '0';
+  $('produitPrixVente').value = '0';
+  $('produitQuantite').value = '0';
+  $('produitQuantite').disabled = false;
+
+  $('modeEditionProduit').textContent = '';
+  $('ajouterProduitBtn').disabled = false;
+  $('ajouterProduitBtn').textContent = 'Enregistrer le produit';
+  $('annulerEditionProduitBtn').style.display = 'none';
+});
+ 
  async function enregistrerMouvementStock() {
   const button = $('enregistrerMouvementBtn');
   const message = $('mouvementMessage');
