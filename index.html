@@ -7638,7 +7638,80 @@ $('annulerEditionProduitBtn').addEventListener('click', () => {
  $('modifierProduitBtn').style.display = 'none';
 $('ajouterProduitBtn').style.display = 'inline-block';
 });
- 
+ async function modifierProduit() {
+  const button = $('modifierProduitBtn');
+  const message = $('modeEditionProduit');
+
+  const productId = $('produitIdEdition').value;
+  const name = $('produitNom').value.trim();
+  const purchaseValue = $('produitPrixAchat').value;
+  const saleValue = $('produitPrixVente').value;
+  const purchasePrice = Number(purchaseValue);
+  const salePrice = Number(saleValue);
+
+  if (!currentUser || !productId) {
+    message.textContent = 'Produit non sélectionné.';
+    return;
+  }
+
+  if (
+    !name ||
+    purchaseValue === '' ||
+    saleValue === '' ||
+    !Number.isFinite(purchasePrice) ||
+    !Number.isFinite(salePrice) ||
+    purchasePrice < 0 ||
+    salePrice < 0
+  ) {
+    message.textContent = 'Veuillez vérifier les informations.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Modification en cours...';
+
+  try {
+    const { error } = await supabase
+      .from('products')
+      .update({
+        name: name,
+        purchase_price: purchasePrice,
+        sale_price: salePrice
+      })
+      .eq('id', productId)
+      .eq('user_id', currentUser.id);
+
+    if (error) throw error;
+
+    message.textContent = 'Produit modifié avec succès !';
+
+    $('produitIdEdition').value = '';
+    $('produitNom').value = '';
+    $('produitPrixAchat').value = '0';
+    $('produitPrixVente').value = '0';
+    $('produitQuantite').value = '0';
+    $('produitQuantite').disabled = false;
+
+    $('modifierProduitBtn').style.display = 'none';
+    $('annulerEditionProduitBtn').style.display = 'none';
+    $('ajouterProduitBtn').style.display = 'inline-block';
+    $('ajouterProduitBtn').disabled = false;
+    $('ajouterProduitBtn').textContent = 'Enregistrer le produit';
+
+    await loadInventaire();
+
+  } catch (error) {
+    console.error('Erreur modification produit:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$('modifierProduitBtn').addEventListener(
+  'click',
+  modifierProduit
+);
  async function enregistrerMouvementStock() {
   const button = $('enregistrerMouvementBtn');
   const message = $('mouvementMessage');
