@@ -1500,6 +1500,27 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   Actualiser l'historique
 </button>
 
+<div class="form-group">
+  <label for="filtreMouvementProduit">Filtrer par produit</label>
+  <select id="filtreMouvementProduit">
+    <option value="">Tous les produits</option>
+  </select>
+</div>
+
+<div class="form-group">
+  <label for="filtreMouvementType">Filtrer par type</label>
+  <select id="filtreMouvementType">
+    <option value="">Tous les mouvements</option>
+    <option value="ENTREE">Entrée</option>
+    <option value="SORTIE">Sortie</option>
+  </select>
+</div>
+
+<div class="form-group">
+  <label for="filtreMouvementDate">Filtrer par date</label>
+  <input type="date" id="filtreMouvementDate">
+</div>
+ 
 <p id="historiqueMessage" class="message"></p>
 
 <div id="historiqueMouvementsList">
