@@ -7428,7 +7428,12 @@ if (mouvementSelect) {
       return `
         <tr>
           <td>${safe(product.name)}</td>
-<td>
+          <td style="text-align:right">${quantity}</td>
+          <td style="text-align:right">${formatMoney(purchasePrice)}</td>
+          <td style="text-align:right">${formatMoney(salePrice)}</td>
+          <td style="text-align:right">${formatMoney(stockValue)}</td>
+          <td>${stockStatus}</td>
+          <td>
   <button
     type="button"
     class="secondary"
@@ -7437,11 +7442,6 @@ if (mouvementSelect) {
     Modifier
   </button>
 </td>
-          <td style="text-align:right">${quantity}</td>
-          <td style="text-align:right">${formatMoney(purchasePrice)}</td>
-          <td style="text-align:right">${formatMoney(salePrice)}</td>
-          <td style="text-align:right">${formatMoney(stockValue)}</td>
-          <td>${stockStatus}</td>
         </tr>
       `;
     }).join('');
