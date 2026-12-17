@@ -7599,6 +7599,7 @@ $('enregistrerMouvementBtn').addEventListener(
   enregistrerMouvementStock
 );
  
+
 async function loadHistoriqueMouvements() {
   const button = $('loadMouvementsBtn');
   const message = $('historiqueMessage');
@@ -7628,12 +7629,32 @@ async function loadHistoriqueMouvements() {
         movement_type,
         quantity,
         reason,
-        products(name)
+        products(id, name)
       `)
       .eq('user_id', currentUser.id)
       .order('movement_date', { ascending: false });
 
     if (error) throw error;
+
+    const productSelect = $('filtreMouvementProduit');
+    const selectedProduct = productSelect.value;
+
+    const uniqueProducts = new Map();
+
+    (data || []).forEach(movement => {
+      const product = movement.products;
+      if (product?.id) {
+        uniqueProducts.set(product.id, product.name);
+      }
+    });
+
+    productSelect.innerHTML =
+      '<option value="">Tous les produits</option>' +
+      Array.from(uniqueProducts.entries()).map(([id, name]) => `
+        <option value="${safe(id)}">${safe(name)}</option>
+      `).join('');
+
+    productSelect.value = selectedProduct;
 
     if (!data || data.length === 0) {
       list.innerHTML =
@@ -7642,52 +7663,77 @@ async function loadHistoriqueMouvements() {
       return;
     }
 
-    const rows = data.map(movement => {
-      const date = new Date(movement.movement_date)
-        .toLocaleString('fr-FR');
+    const selectedType = $('filtreMouvementType').value;
+    const selectedDate = $('filtreMouvementDate').value;
 
-      const productName =
-        movement.products?.name || 'Produit inconnu';
+    const filteredData = data.filter(movement => {
+      const productId = movement.products?.id || '';
 
-      const type = movement.movement_type === 'ENTREE'
-        ? 'Entrée'
-        : 'Sortie';
+      const dateObject = new Date(movement.movement_date);
+      const dateKey = [
+        dateObject.getFullYear(),
+        String(dateObject.getMonth() + 1).padStart(2, '0'),
+        String(dateObject.getDate()).padStart(2, '0')
+      ].join('-');
 
-      return `
-        <tr>
-          <td>${safe(date)}</td>
-          <td>${safe(productName)}</td>
-          <td>${type}</td>
-          <td style="text-align:right">
-            ${Number(movement.quantity).toLocaleString('fr-FR')}
-          </td>
-          <td>${safe(movement.reason || '-')}</td>
-        </tr>
-      `;
-    }).join('');
+      return (
+        (!selectedProduct || productId === selectedProduct) &&
+        (!selectedType || movement.movement_type === selectedType) &&
+        (!selectedDate || dateKey === selectedDate)
+      );
+    });
 
-    list.innerHTML = `
-      <div class="card">
-        <p>Nombre de mouvements : ${data.length}</p>
-        <div style="width:100%; overflow-x:auto;">
-          <table style="min-width:650px; width:100%; border-collapse:collapse;">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Produit</th>
-                <th>Type</th>
-                <th>Quantité</th>
-                <th>Motif</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
+    if (filteredData.length === 0) {
+      list.innerHTML =
+        '<p class="empty">Aucun mouvement correspondant aux filtres.</p>';
+    } else {
+      const rows = filteredData.map(movement => {
+        const date = new Date(movement.movement_date)
+          .toLocaleString('fr-FR');
+
+        const productName =
+          movement.products?.name || 'Produit inconnu';
+
+        const type = movement.movement_type === 'ENTREE'
+          ? 'Entrée'
+          : 'Sortie';
+
+        return `
+          <tr>
+            <td>${safe(date)}</td>
+            <td>${safe(productName)}</td>
+            <td>${type}</td>
+            <td style="text-align:right">
+              ${Number(movement.quantity).toLocaleString('fr-FR')}
+            </td>
+            <td>${safe(movement.reason || '-')}</td>
+          </tr>
+        `;
+      }).join('');
+
+      list.innerHTML = `
+        <div class="card">
+          <p>Nombre de mouvements : ${filteredData.length}</p>
+          <div style="width:100%; overflow-x:auto;">
+            <table style="min-width:650px; width:100%; border-collapse:collapse;">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Produit</th>
+                  <th>Type</th>
+                  <th>Quantité</th>
+                  <th>Motif</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    }
 
     message.textContent =
-      `Historique actualisé : ${data.length} mouvement(s).`;
+      `Historique actualisé : ${filteredData.length} mouvement(s).`;
 
   } catch (error) {
     console.error('Erreur historique stock:', error);
@@ -7701,6 +7747,12 @@ $('loadMouvementsBtn').addEventListener(
   'click',
   loadHistoriqueMouvements
 );
+
+['filtreMouvementProduit', 'filtreMouvementType', 'filtreMouvementDate']
+  .forEach(id => {
+    $(id).addEventListener('change', loadHistoriqueMouvements);
+  });
+ 
  
 $('logoutBtn').addEventListener('click',async() => {
   try {
