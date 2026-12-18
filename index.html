@@ -116,6 +116,35 @@ button:disabled{opacity:.5;cursor:wait}.full{width:100%}.add{background:var(--gr
 #inventaireList table tbody tr:nth-child(even) {
   background: #f3f5f9;
 }
+ /* SEPARATION DES CELLULES - HISTORIQUE INVENTAIRE */
+#historiqueMouvementsList table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
+
+#historiqueMouvementsList th,
+#historiqueMouvementsList td {
+  border: 1px solid #172b49;
+  padding: 10px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+#historiqueMouvementsList th {
+  background: #172b49;
+  color: white;
+  font-weight: bold;
+}
+
+#historiqueMouvementsList tbody tr:nth-child(even) {
+  background: #f3f5f9;
+}
+
+#historiqueMouvementsList > .card > div {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .profileline{font-size:13px;color:#52627a;overflow-wrap:anywhere}
 footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 .authbox{max-width:520px;margin:22px auto}
