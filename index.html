@@ -7442,13 +7442,21 @@ if (mouvementSelect) {
           <td style="text-align:right">${formatMoney(salePrice)}</td>
           <td style="text-align:right">${formatMoney(stockValue)}</td>
           <td>${stockStatus}</td>
-          <td>
+<td>
   <button
     type="button"
     class="secondary"
     data-edit-produit="${product.id}"
   >
     Modifier
+  </button>
+
+  <button
+    type="button"
+    class="danger"
+    data-delete-produit="${product.id}"
+  >
+    Supprimer
   </button>
 </td>
         </tr>
