@@ -8239,7 +8239,12 @@ function renderDocuments() {
     card.style.marginBottom = '12px';
 
     const title = document.createElement('strong');
-    title.textContent = file.name;
+title.textContent = file.name;
+title.style.display = 'block';
+title.style.maxWidth = '100%';
+title.style.overflowWrap = 'anywhere';
+title.style.wordBreak = 'break-word';
+title.style.fontSize = '14px';
 
     const info = document.createElement('p');
     info.className = 'smallnote';
