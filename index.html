@@ -7685,13 +7685,21 @@ $('modifierProduitBtn').style.display = 'inline-block';
 }
 
 $('inventaireList').addEventListener('click', async (event) => {
-  const button = event.target.closest('[data-edit-produit]');
+  const editButton = event.target.closest('[data-edit-produit]');
+  const deleteButton = event.target.closest('[data-delete-produit]');
 
-  if (!button) return;
+  if (editButton) {
+    await chargerProduitPourModification(
+      editButton.dataset.editProduit
+    );
+    return;
+  }
 
-  await chargerProduitPourModification(
-    button.dataset.editProduit
-  );
+  if (deleteButton) {
+    await supprimerProduit(
+      deleteButton.dataset.deleteProduit
+    );
+  }
 });
 
 $('annulerEditionProduitBtn').addEventListener('click', () => {
