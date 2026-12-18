@@ -7429,10 +7429,10 @@ if (mouvementSelect) {
       totalValue += stockValue;
 
       const stockStatus = quantity <= 0
-        ? 'Rupture de stock'
-        : quantity <= 5
-          ? 'Stock faible'
-          : 'Disponible';
+  ? '<span class="pill out">Rupture de stock</span>'
+  : quantity <= 5
+    ? '<span class="pill stock-low">Stock faible</span>'
+    : '<span class="pill in">Disponible</span>';
 
       return `
         <tr>
