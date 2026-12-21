@@ -4557,7 +4557,7 @@ async function loadAmortissementAccounts() {
        account.account_name_fr ||
        account.account_name);
 
-    if (code.startsWith('20') || code.startsWith('21')) {
+    if (code === '218') {
       const option = document.createElement('option');
       option.value = account.id;
       option.textContent = label;
