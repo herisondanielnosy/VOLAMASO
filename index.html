@@ -4815,9 +4815,14 @@ $('amortissementResult').addEventListener('click', async (event) => {
     return;
   }
 
-  button.disabled = true;
-  message.textContent = 'Création du brouillon en cours...';
+  // Désactiver tous les boutons pendant la création
+document
+  .querySelectorAll('#amortissementResult .generate-amortissement-draft')
+  .forEach(item => {
+    item.disabled = true;
+  });
 
+message.textContent = 'Création du brouillon en cours...';
   let entryId = null;
 
   try {
@@ -4966,8 +4971,12 @@ if (!account681 || !account281 || !account218) {
 
     message.textContent = 'Erreur : ' + error.message;
 
-  } finally {
-    button.disabled = false;
+} finally {
+  document
+    .querySelectorAll('#amortissementResult .generate-amortissement-draft')
+    .forEach(item => {
+      item.disabled = false;
+    });
   }
 });
  
