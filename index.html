@@ -4795,6 +4795,168 @@ const money = value =>
 });
 
 // ======================================
+// AMORTISSEMENT : AFFICHER L'HISTORIQUE
+// ======================================
+
+$('viewAmortissementHistoryBtn').addEventListener(
+  'click',
+  async () => {
+    const container = $('amortissementHistory');
+    const message = $('amortissementHistoryMessage');
+    const list = $('amortissementHistoryList');
+    const button = $('viewAmortissementHistoryBtn');
+
+    container.classList.remove('hidden');
+
+    if (!currentUser) {
+      message.textContent = 'Veuillez vous connecter.';
+      return;
+    }
+
+    button.disabled = true;
+    message.textContent = 'Chargement de l’historique...';
+    list.innerHTML = '';
+
+    const escapeHTML = value =>
+      String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[char]));
+
+    const money = value =>
+      Number(value || 0).toLocaleString('fr-FR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + ' Ar';
+
+    try {
+      // 1. Maka ny écritures amortissement an'ilay utilisateur
+      const { data: entries, error: entriesError } =
+        await supabase
+          .from('journal_entries')
+          .select('id, reference, entry_date, status, description')
+          .eq('user_id', currentUser.id)
+          .ilike('description', '[VOLAMASO-AMORTISSEMENT]%')
+          .order('entry_date', { ascending: false })
+          .limit(500);
+
+      if (entriesError) throw entriesError;
+
+      if (!entries || entries.length === 0) {
+        message.textContent = 'Aucun historique d’amortissement trouvé.';
+        list.innerHTML =
+          '<p class="empty">Aucun amortissement enregistré.</p>';
+        return;
+      }
+
+      // 2. Maka ny lignes comptables
+      const entryIds = entries.map(entry => entry.id);
+
+      const { data: lines, error: linesError } =
+        await supabase
+          .from('journal_lines')
+          .select('entry_id, account_id, debit, credit')
+          .eq('user_id', currentUser.id)
+          .in('entry_id', entryIds);
+
+      if (linesError) throw linesError;
+
+      // 3. Maka ny kaonty mifanaraka amin'ny lignes
+      const accountIds = [
+        ...new Set((lines || []).map(line => line.account_id))
+      ];
+
+      const { data: accounts, error: accountsError } =
+        await supabase
+          .from('accounting_accounts')
+          .select('id, account_code, account_name, account_name_fr, account_name_mg')
+          .eq('user_id', currentUser.id)
+          .in('id', accountIds);
+
+      if (accountsError) throw accountsError;
+
+      const accountMap = new Map(
+        (accounts || []).map(account => [
+          account.id,
+          account
+        ])
+      );
+
+      // 4. Manamboatra ny tableau historique
+      const rows = entries.map(entry => {
+        const entryLines = (lines || []).filter(
+          line => line.entry_id === entry.id
+        );
+
+        const dotation = entryLines.reduce((sum, line) => {
+          const account = accountMap.get(line.account_id);
+
+          return account &&
+            String(account.account_code) === '681'
+            ? sum + Number(line.debit || 0)
+            : sum;
+        }, 0);
+
+        const amortissement = entryLines.reduce((sum, line) => {
+          const account = accountMap.get(line.account_id);
+
+          return account &&
+            String(account.account_code) === '281'
+            ? sum + Number(line.credit || 0)
+            : sum;
+        }, 0);
+
+        const designation = entry.description
+          .replace('[VOLAMASO-AMORTISSEMENT] ', '')
+          .split(' | Compte immo: ')[0];
+
+        return `
+          <tr>
+            <td>${escapeHTML(entry.reference || '—')}</td>
+            <td>${escapeHTML(entry.entry_date || '—')}</td>
+            <td>${escapeHTML(designation)}</td>
+            <td>${money(dotation)}</td>
+            <td>${money(amortissement)}</td>
+            <td>${escapeHTML(entry.status)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      list.innerHTML = `
+        <div style="overflow-x:auto">
+          <table class="amortissement-table">
+            <thead>
+              <tr>
+                <th>Référence</th>
+                <th>Date</th>
+                <th>Immobilisation</th>
+                <th>Dotation 681</th>
+                <th>Amortissement 281</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+
+      message.textContent =
+        entries.length + ' écriture(s) d’amortissement trouvée(s).';
+
+    } catch (error) {
+      console.error('Erreur historique amortissement :', error);
+      message.textContent =
+        'Erreur de chargement : ' + error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+);
+ 
+// ======================================
 // AMORTISSEMENT : GENERER LE BROUILLON JOURNAL
 // ======================================
 
