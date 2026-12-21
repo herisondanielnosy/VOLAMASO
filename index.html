@@ -4843,9 +4843,20 @@ const { data: account281, error: account281Error } = await supabase
 
 if (account281Error) throw account281Error;
 
-if (!account681 || !account281) {
+// 3. Vérifier le compte 218 sélectionné
+const { data: account218, error: account218Error } = await supabase
+  .from('accounting_accounts')
+  .select('id, account_code')
+  .eq('user_id', currentUser.id)
+  .eq('id', assetAccountId)
+  .eq('account_code', '218')
+  .maybeSingle();
+
+if (account218Error) throw account218Error;
+
+if (!account681 || !account281 || !account218) {
   throw new Error(
-    'Vérifiez la présence des comptes 681 et 281.'
+    'Vérifiez la présence des comptes 218, 281 et 681.'
   );
 }
 
