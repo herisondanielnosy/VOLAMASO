@@ -4997,6 +4997,13 @@ const residual = Number(button.dataset.residual);
     year < 1900 ||
     !Number.isFinite(amount) ||
     amount <= 0 ||
+     !Number.isInteger(duration) ||
+  duration <= 0 ||
+  !Number.isFinite(acquisition) ||
+  acquisition <= 0 ||
+  !Number.isFinite(residual) ||
+  residual < 0 ||
+  residual > acquisition ||
     !designation ||
     !assetAccountId ||
     !amortAccountId
@@ -5096,13 +5103,16 @@ if (!account681 || !account281 || !account218) {
     const { data: entry, error: entryError } = await supabase
       .from('journal_entries')
       .insert({
-        user_id: currentUser.id,
-        entry_date: year + '-12-31',
-        journal_code: 'OD',
-        reference: reference,
-        description: description,
-        status: 'draft'
-      })
+  user_id: currentUser.id,
+  entry_date: year + '-12-31',
+  journal_code: 'OD',
+  reference: reference,
+  description: description,
+  status: 'draft',
+  amortissement_duration: duration,
+  amortissement_acquisition: acquisition,
+  amortissement_residual: residual
+})
       .select('id')
       .single();
 
