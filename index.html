@@ -4739,12 +4739,18 @@ while (cursor < endExclusive) {
         maximumFractionDigits: 2
       })} Ar</td>
       <td>
-        <button
-          type="button"
-          class="generate-amortissement-draft"
-          data-year="${calendarYear}"
-          data-amount="${allowance}"
-        >
+        
+<button
+  type="button"
+  class="generate-amortissement-draft"
+  data-year="${calendarYear}"
+  data-amount="${allowance}"
+  data-duration="${duration}"
+  data-acquisition="${acquisition}"
+  data-residual="${residual}"
+>
+</button>
+
           Générer le brouillon
         </button>
       </td>
