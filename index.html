@@ -5094,16 +5094,11 @@ if (!account681 || !account281 || !account218) {
 
     // 3. Vérifier si le brouillon existe déjà
     const { data: existing, error: duplicateError } = await supabase
-      .from('journal_entries')
-      .select('id')
-      .eq('user_id', currentUser.id)
-      .eq('entry_date', year + '-12-31')
-      .ilike(
-  'description',
-  '% | Compte immo: ' + assetAccountId + ' | Année: ' + year
-)
-      .limit(1);
-
+  .from('journal_entries')
+  .select('id')
+  .eq('user_id', currentUser.id)
+  .eq('description', description)
+  .limit(1);
     if (duplicateError) throw duplicateError;
 
     if (existing && existing.length > 0) {
