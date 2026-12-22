@@ -4977,8 +4977,14 @@ $('amortissementResult').addEventListener('click', async (event) => {
     return;
   }
 
-  const year = Number(button.dataset.year);
-  const amount = Math.round(Number(button.dataset.amount) * 100) / 100;
+  
+const year = Number(button.dataset.year);
+const amount = Math.round(Number(button.dataset.amount) * 100) / 100;
+
+const duration = Number(button.dataset.duration);
+const acquisition = Number(button.dataset.acquisition);
+const residual = Number(button.dataset.residual);
+
 
   const designation = $('amortissementDesignation').value.trim();
   const assetAccountId = $('amortissementAccount').value;
