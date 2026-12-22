@@ -4843,7 +4843,18 @@ $('viewAmortissementHistoryBtn').addEventListener(
       const { data: entries, error: entriesError } =
         await supabase
           .from('journal_entries')
-          .select('id, reference, entry_date, status, description')
+          
+.select(`
+  id,
+  reference,
+  entry_date,
+  status,
+  description,
+  amortissement_duration,
+  amortissement_acquisition,
+  amortissement_residual
+`)
+
           .eq('user_id', currentUser.id)
           .ilike('description', '[VOLAMASO-AMORTISSEMENT]%')
           .order('entry_date', { ascending: false })
@@ -4923,9 +4934,18 @@ $('viewAmortissementHistoryBtn').addEventListener(
           <tr>
             <td>${escapeHTML(entry.reference || '—')}</td>
             <td>${escapeHTML(entry.entry_date || '—')}</td>
-            <td>${escapeHTML(designation)}</td>
-            <td>${money(dotation)}</td>
-            <td>${money(amortissement)}</td>
+            
+<td>${escapeHTML(designation)}</td>
+<td>${escapeHTML(entry.amortissement_duration ?? '—')}</td>
+<td>${entry.amortissement_acquisition == null
+  ? '—'
+  : money(entry.amortissement_acquisition)}</td>
+<td>${entry.amortissement_residual == null
+  ? '—'
+  : money(entry.amortissement_residual)}</td>
+<td>${money(dotation)}</td>
+<td>${money(amortissement)}</td>
+
             <td>${escapeHTML(entry.status)}</td>
           </tr>
         `;
@@ -4939,6 +4959,9 @@ $('viewAmortissementHistoryBtn').addEventListener(
                 <th>Référence</th>
                 <th>Date</th>
                 <th>Immobilisation</th>
+                <th>Durée (ans)</th>
+<th>Valeur acquisition</th>
+<th>Valeur résiduelle</th>
                 <th>Dotation 681</th>
                 <th>Amortissement 281</th>
                 <th>Statut</th>
