@@ -2857,6 +2857,19 @@ if (grant) {
  }
 async function showDashboard(user) {
   showDashboardShell(user);
+ async function showDashboard(user) {
+  showDashboardShell(user);
+
+  const { data: activeOrganisationId, error: organisationError } =
+    await supabase.rpc('ensure_user_default_organisation');
+
+  if (organisationError) throw organisationError;
+
+  window.activeOrganisationId = activeOrganisationId;
+
+  console.log('VOLAMASO Organisation active:', activeOrganisationId);
+
+  setStatus('Compte connecté. Chargement des données...');
   setStatus('Compte connecté. Chargement des données...');
 
   try {
