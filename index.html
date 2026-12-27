@@ -2856,7 +2856,44 @@ if (grant) {
   }
  }
 
- async function showDashboard(user) {
+
+async function showDashboard(user) {
+  // Protection supplémentaire : vérifier l'approbation AVANT
+  // toute création ou récupération de l'organisation par défaut.
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('role,approval_status')
+    .eq('id', user.id)
+    .single();
+
+  if (profileError) throw profileError;
+
+  if (profile.approval_status !== 'approved') {
+    await supabase.auth.signOut();
+    showLogin();
+
+    if (profile.approval_status === 'pending') {
+      const notice = $('approvalNotice');
+      notice.textContent =
+        "⏳ Efa voamarina ny email-nao. Miandry ny fanekena avy amin'ny Administrateur ny kaontinao.";
+      notice.classList.remove('hidden');
+      setStatus('Miandry ny faneken’ny Administrateur.');
+      return;
+    }
+
+    if (profile.approval_status === 'rejected') {
+      setMessage(
+        'authMessage',
+        'Votre compte a été refusé. Contactez l administrateur.',
+        true
+      );
+      setStatus('Compte refusé : accès non autorisé.', true);
+      return;
+    }
+
+    throw new Error('Accès non autorisé : compte non approuvé.');
+  }
+
   showDashboardShell(user);
 
   const { data: activeOrganisationId, error: organisationError } =
@@ -2869,27 +2906,12 @@ if (grant) {
   console.log('VOLAMASO Organisation active:', activeOrganisationId);
 
   setStatus('Compte connecté. Chargement des données...');
-  setStatus('Compte connecté. Chargement des données...');
 
   try {
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('role,approval_status')
-      .eq('id', user.id)
-      .single();
-
-    if (profileError) throw profileError;
-
     const isAdmin =
       profile.role === 'admin' &&
       profile.approval_status === 'approved';
-if (profile.approval_status === 'approved') {
-  const { data: chartInserted, error: chartError } =
-  await supabase.rpc('ensure_user_accounting_chart');
-
-if (chartError) {
-  console.error('Erreur plan comptable:', chartError);
-  throw chartError;
+   
 }
 
 console.log('Kaonty comptable nampidirina:', chartInserted);
