@@ -2856,10 +2856,8 @@ if (grant) {
   }
  }
 
-
 async function showDashboard(user) {
-  // Protection supplémentaire : vérifier l'approbation AVANT
-  // toute création ou récupération de l'organisation par défaut.
+  // Vérifier l'approbation avant toute création d'organisation.
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
     .select('role,approval_status')
@@ -2904,33 +2902,32 @@ async function showDashboard(user) {
   window.activeOrganisationId = activeOrganisationId;
 
   console.log('VOLAMASO Organisation active:', activeOrganisationId);
-
   setStatus('Compte connecté. Chargement des données...');
 
   try {
-    const isAdmin =
-      profile.role === 'admin' &&
-      profile.approval_status === 'approved';
-   
-}
+    const isAdmin = profile.role === 'admin';
 
-console.log('Kaonty comptable nampidirina:', chartInserted);
+    const { data: chartInserted, error: chartError } =
+      await supabase.rpc('ensure_user_accounting_chart');
 
-  if (chartError) {
-    console.error('Erreur plan comptable:', chartError);
-    throw chartError;
-  }
-}
-    $('adminSection').classList.toggle('hidden', !isAdmin);try {
-  await loadPcgAccess(user, isAdmin);
-} catch (pcgError) {
-  console.error('Erreur PCG:', pcgError);
-
-  $('pcgMessage').textContent =
-    'Erreur PCG : ' + pcgError.message;
-
-  $('pcgMessage').className = 'smallnote err';
+    if (chartError) {
+      console.error('Erreur plan comptable:', chartError);
+      throw chartError;
     }
+
+    console.log('Kaonty comptable nampidirina:', chartInserted);
+
+    $('adminSection').classList.toggle('hidden', !isAdmin);
+
+    try {
+      await loadPcgAccess(user, isAdmin);
+    } catch (pcgError) {
+      console.error('Erreur PCG:', pcgError);
+      $('pcgMessage').textContent =
+        'Erreur PCG : ' + pcgError.message;
+      $('pcgMessage').className = 'smallnote err';
+    }
+
     try {
       await loadPublicMembers();
     } catch (publicError) {
@@ -2939,9 +2936,11 @@ console.log('Kaonty comptable nampidirina:', chartInserted);
         'Tsy afaka naka ny lisitry ny mpikambana: ' +
         publicError.message;
     }
+
     await loadCategories();
     await loadTransactions();
     await loadDocuments();
+
     if (isAdmin) {
       try {
         await loadAdminMembers();
@@ -2963,7 +2962,7 @@ console.log('Kaonty comptable nampidirina:', chartInserted);
     );
   }
 }
-
+ 
 async function loadAdminMembers() {
   const container = $('adminMembers');
 
