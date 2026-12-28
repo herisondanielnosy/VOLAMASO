@@ -875,8 +875,8 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     </div>
     </div>
  </section>
-<section class="balance"><small>Solde disponible</small><h1 id="balance">0 Ar</h1><small>Calculé à partir de vos transactions</small></section>
-<div class="cards">
+<section class="balance" id="personalBalanceSection"><small>Solde disponible</small><h1 id="balance">0 Ar</h1><small>Calculé à partir de vos transactions</small></section>
+<div class="cards" id="personalFinanceStats">
 <div class="card"><p>Entrées d'argent</p><h3 class="green" id="totalIncome">0 Ar</h3></div>
 <div class="card"><p>Sorties d'argent</p><h3 class="red" id="totalExpense">0 Ar</h3></div>
 <div class="card"><p>Nombre d'opérations</p><h3 id="totalCount">0</h3></div>
@@ -893,7 +893,7 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 <button class="full soft hidden" id="cancelEditBtn" style="margin-top:8px">Annuler la modification</button>
 <p id="operationMessage" class="message"></p>
 </section>
-<section class="section">
+<section class="section" id="dashboardSummarySection">
 <h2>Résumé des dépenses</h2><p class="profileline">Répartition globale des entrées et sorties</p>
 <div style="margin-top:18px"><div style="display:flex;justify-content:space-between"><strong style="font-size:13px">Entrées</strong><strong id="incomePercent" style="font-size:13px">0%</strong></div><div class="chartbar"><span id="incomeBar" style="width:0%"></span></div></div>
 <div style="margin-top:18px"><div style="display:flex;justify-content:space-between"><strong style="font-size:13px">Sorties</strong><strong id="expensePercent" style="font-size:13px">0%</strong></div><div class="chartbar exp"><span id="expenseBar" style="width:0%"></span></div></div>
@@ -901,7 +901,7 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 <div class="btnrow no-print" style="margin-top:20px"><button id="csvBtn" class="soft">Exporter CSV</button><button id="pdfBtn" class="soft">Imprimer / PDF</button></div>
 </section>
 </div>
-<section class="section">
+<section class="section" id="transactionHistorySection">
 <div class="toolbar"><h2>Historique des opérations</h2><span class="pill" id="shownCount">0 opération</span></div>
 <div class="filters no-print"><input id="searchInput" placeholder="Rechercher..." aria-label="Rechercher"><select id="filterType"><option value="all">Tous les types</option><option value="income">Entrées</option><option value="expense">Sorties</option></select><select id="filterCategory"><option value="all">Toutes catégories</option></select><input id="filterDate" type="month" aria-label="Filtrer par mois"></div>
 <div id="transactions"><p class="empty">Chargement...</p></div>
@@ -2326,6 +2326,45 @@ $('updatePasswordBtn').addEventListener('click', async () => {
   }
 });
   
+function applyOrganisationRoleUI() {
+  const role = document.body.dataset.organisationRole || 'viewer';
+  const isAccountant = role === 'accountant';
+
+  // Ny Accountant dia mifantoka amin'ny Comptabilité ihany.
+  [
+    'personalBalanceSection',
+    'personalFinanceStats',
+    'operationSection',
+    'dashboardSummarySection',
+    'transactionHistorySection',
+    'categorySection'
+  ].forEach(id => {
+    const element = document.getElementById(id);
+    if (element) element.classList.toggle('hidden', isAccountant);
+  });
+
+  // Tsy aseho amin'ny Accountant ny gestion des produits et du stock.
+  const inventoryButton = document.querySelector('[data-accounting-page="inventaire"]');
+  if (inventoryButton) inventoryButton.classList.toggle('hidden', isAccountant);
+  const inventoryContent = document.getElementById('inventaireContent');
+  if (inventoryContent) inventoryContent.classList.toggle('hidden', isAccountant);
+
+  let notice = document.getElementById('accountantAccessNotice');
+  if (isAccountant) {
+    if (!notice) {
+      notice = document.createElement('p');
+      notice.id = 'accountantAccessNotice';
+      notice.className = 'smallnote';
+      notice.textContent = 'Accès Comptabilité uniquement. Les opérations financières du tableau de bord, les catégories et la gestion du stock sont réservées aux rôles autorisés.';
+      const workspace = document.getElementById('accountingWorkspace');
+      const toolbar = workspace?.querySelector('.toolbar');
+      if (toolbar) toolbar.insertAdjacentElement('afterend', notice);
+    }
+  } else if (notice) {
+    notice.remove();
+  }
+}
+
 function showDashboardShell(user) {
   currentUser = user;
   $('authSection').classList.add('hidden');
@@ -2905,6 +2944,7 @@ async function showDashboard(user) {
     organisationId: activeOrganisationId
   });
 
+  applyOrganisationRoleUI();
   console.log('VOLAMASO Organisation active:', activeOrganisationId);
   setStatus('Compte connecté. Chargement des données...');
 
@@ -2941,8 +2981,11 @@ async function showDashboard(user) {
         publicError.message;
     }
 
-    await loadCategories();
-    await loadTransactions();
+    const organisationRole = document.body.dataset.organisationRole || 'viewer';
+    if (organisationRole !== 'accountant') {
+      await loadCategories();
+      await loadTransactions();
+    }
     await loadDocuments();
 
     if (isAdmin) {
