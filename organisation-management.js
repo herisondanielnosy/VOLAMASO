@@ -120,6 +120,7 @@ export async function initOrganisationManagement({ user, organisationId }) {
     $('organisationMembersList').textContent = 'Chargement des membres...';
     try {
       const { members, selfRole } = await isManager();
+      document.body.dataset.organisationRole = selfRole;
       const canManage = ['owner', 'admin'].includes(selfRole);
       $('organisationInviteControls').hidden = !canManage;
       $('organisationInvitationsArea').hidden = !canManage;
