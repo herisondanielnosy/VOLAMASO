@@ -2023,6 +2023,7 @@ window.addEventListener('unhandledrejection', function(event) {
  
 <script type="module">
 import { supabase } from './supabase.js';
+import { initOrganisationManagement } from './organisation-management.js';
 console.log('VOLAMASO MODULE DEMARRE');
 const $ = (id) => document.getElementById(id);
 let currentUser = null;
@@ -2899,7 +2900,10 @@ async function showDashboard(user) {
 
   if (organisationError) throw organisationError;
 
-  window.activeOrganisationId = activeOrganisationId;
+  window.activeOrganisationId = await initOrganisationManagement({
+    user,
+    organisationId: activeOrganisationId
+  });
 
   console.log('VOLAMASO Organisation active:', activeOrganisationId);
   setStatus('Compte connecté. Chargement des données...');
