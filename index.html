@@ -841,7 +841,7 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
  
 <section class="section no-print" id="platformAdminSection" hidden>
   <h2>🛡️ VOLAMASO — Administration plateforme (Admin 1)</h2>
-  <p class="smallnote">Espace réservé à l’Administrateur global. Consultation uniquement : aucune délégation ni modification n’est effectuée ici.</p>
+  <p class="smallnote">Espace réservé à l’Administrateur global. Ny Admin 1 ihany no afaka manome na manaisotra ny fahazoan-dalana, araka ny fetran’ny plateforme.</p>
   <div class="cards">
     <div class="card"><p>Organisations</p><h3 id="platformAdminOrganisationCount">0</h3></div>
     <div class="card"><p>Permissions actives</p><h3 id="platformAdminPermissionCount">0</h3></div>
@@ -849,6 +849,22 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     <div class="card"><p>Audit logs (100 derniers)</p><h3 id="platformAdminAuditCount">0</h3></div>
   </div>
   <button class="soft" type="button" id="platformAdminRefreshBtn">↻ Actualiser les données Admin 1</button>
+  <section class="section" id="platformAdminDelegationSection">
+    <h3>⚙️ Gestion des délégations de permissions</h3>
+    <p class="smallnote">Misafidiana organisation, dia fidio ireo permissions azony omena ny rôles ao aminy. Tsy manome permission ho an’ny olona mivantana ity dingana ity. Ny Owner/PDG ihany no afaka mizara izany ao anatin’ny fetra nomen’ny Admin 1.</p>
+    <div class="field">
+      <label for="platformAdminOrganisationSelect">Organisation à gérer</label>
+      <select id="platformAdminOrganisationSelect">
+        <option value="">Chargement des organisations...</option>
+      </select>
+    </div>
+    <p class="smallnote">Safidio ny daty farany raha voafetra ny faharetan’ny permission. Avela ho banga raha tsy misy daty fiafarana.</p>
+    <div id="platformAdminDelegationEditor">
+      <p class="empty">Chargement du catalogue des permissions...</p>
+    </div>
+    <button class="add full" type="button" id="platformAdminApplyBtn" disabled>Enregistrer les délégations sélectionnées</button>
+    <p id="platformAdminDelegationMessage" class="message" aria-live="polite"></p>
+  </section>
   <p id="platformAdminMessage" class="message" aria-live="polite"></p>
   <section class="section"><h3>🏢 Organisations</h3><div id="platformAdminOrganisations"><p class="empty">Chargement...</p></div></section>
   <section class="section"><h3>🔐 Catalogue des permissions</h3><div id="platformAdminPermissions"><p class="empty">Chargement...</p></div></section>
