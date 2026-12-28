@@ -51,6 +51,39 @@ export async function initOrganisationManagement({ user, organisationId }) {
   const dashboard = document.getElementById('dashboard');
   if (!dashboard) return activeOrganisationId;
 
+  // Alao ny organisations rehetra idiran'ity utilisateur ity.
+  const { data: memberships, error: membershipsError } = await supabase
+    .from('organisation_members')
+    .select('organisation_id, role, status, is_default')
+    .eq('user_id', user.id)
+    .eq('status', 'active');
+
+  if (membershipsError) throw membershipsError;
+  const activeMemberships = memberships || [];
+  const organisationIds = activeMemberships.map(item => item.organisation_id);
+  if (!organisationIds.length) throw new Error('Tsy manana organisation active ianao.');
+
+  const { data: organisations, error: organisationsError } = await supabase
+    .from('organisations')
+    .select('id, name')
+    .in('id', organisationIds);
+
+  if (organisationsError) throw organisationsError;
+  const availableOrganisations = (organisations || []).map(org => {
+    const membership = activeMemberships.find(item => item.organisation_id === org.id);
+    return { id: org.id, name: org.name, role: membership?.role || 'viewer', isDefault: !!membership?.is_default };
+  });
+
+  const selectionKey = 'volamaso_active_org_' + user.id;
+  let savedOrganisationId = null;
+  try { savedOrganisationId = sessionStorage.getItem(selectionKey); } catch {}
+  const selectedOrganisation = availableOrganisations.find(org => org.id === savedOrganisationId)
+    || availableOrganisations.find(org => org.id === activeOrganisationId)
+    || availableOrganisations.find(org => org.isDefault)
+    || availableOrganisations[0];
+
+  activeOrganisationId = selectedOrganisation.id;
+
   let panel = document.getElementById('organisationManagementSection');
   if (!panel) {
     panel = document.createElement('section');
@@ -58,6 +91,10 @@ export async function initOrganisationManagement({ user, organisationId }) {
     panel.className = 'section';
     panel.innerHTML = `
       <h2>🏢 Gestion de l’organisation</h2>
+      <div class="field" style="margin:10px 0">
+        <label for="organisationSwitcher">Organisation active</label>
+        <select id="organisationSwitcher" aria-label="Choisir l’organisation"></select>
+      </div>
       <p class="smallnote">Invitations, membres, rôles et historique des actions.</p>
       <p id="organisationManagementStatus" class="message" aria-live="polite"></p>
       <div id="organisationInviteControls">
@@ -100,6 +137,22 @@ export async function initOrganisationManagement({ user, organisationId }) {
   }
 
   const $ = id => document.getElementById(id);
+
+  const organisationSwitcher = $('organisationSwitcher');
+  organisationSwitcher.innerHTML = availableOrganisations.map(org =>
+    `<option value="${escapeHtml(org.id)}">${escapeHtml(org.name)} — ${escapeHtml(org.role)}</option>`
+  ).join('');
+  organisationSwitcher.value = activeOrganisationId;
+  if (!organisationSwitcher.dataset.eventsReady) {
+    organisationSwitcher.dataset.eventsReady = 'true';
+    organisationSwitcher.addEventListener('change', () => {
+      const nextOrganisationId = organisationSwitcher.value;
+      if (!availableOrganisations.some(org => org.id === nextOrganisationId)) return;
+      try { sessionStorage.setItem(selectionKey, nextOrganisationId); } catch {}
+      window.location.reload();
+    });
+  }
+
   const status = message => { $('organisationManagementStatus').textContent = message || ''; };
   let latestInviteUrl = '';
   let latestInviteMessage = '';
