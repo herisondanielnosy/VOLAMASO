@@ -838,7 +838,24 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   </div>
 </div>
  
- <section class="section" id="publicMembersSection">
+ 
+<section class="section no-print" id="platformAdminSection" hidden>
+  <h2>🛡️ VOLAMASO — Administration plateforme (Admin 1)</h2>
+  <p class="smallnote">Espace réservé à l’Administrateur global. Consultation uniquement : aucune délégation ni modification n’est effectuée ici.</p>
+  <div class="cards">
+    <div class="card"><p>Organisations</p><h3 id="platformAdminOrganisationCount">0</h3></div>
+    <div class="card"><p>Permissions actives</p><h3 id="platformAdminPermissionCount">0</h3></div>
+    <div class="card"><p>Délégations enregistrées</p><h3 id="platformAdminLimitCount">0</h3></div>
+    <div class="card"><p>Audit logs (100 derniers)</p><h3 id="platformAdminAuditCount">0</h3></div>
+  </div>
+  <button class="soft" type="button" id="platformAdminRefreshBtn">↻ Actualiser les données Admin 1</button>
+  <p id="platformAdminMessage" class="message" aria-live="polite"></p>
+  <section class="section"><h3>🏢 Organisations</h3><div id="platformAdminOrganisations"><p class="empty">Chargement...</p></div></section>
+  <section class="section"><h3>🔐 Catalogue des permissions</h3><div id="platformAdminPermissions"><p class="empty">Chargement...</p></div></section>
+  <section class="section"><h3>📜 Délégations de permissions</h3><div id="platformAdminLimits"><p class="empty">Chargement...</p></div></section>
+  <section class="section"><h3>🧾 Journal d’audit plateforme</h3><div id="platformAdminAuditLogs"><p class="empty">Chargement...</p></div></section>
+</section>
+<section class="section" id="publicMembersSection">
   <h2>👥 Lisitry ny Mpikambana VOLAMASO</h2>
   <p class="smallnote">
     Ireo mpikambana efa nekena sy ny andraikiny.
@@ -2024,6 +2041,7 @@ window.addEventListener('unhandledrejection', function(event) {
 <script type="module">
 import { supabase } from './supabase.js';
 import { initOrganisationManagement } from './organisation-management.js';
+import { initPlatformAdminManagement } from './platform-admin-management.js';
 console.log('VOLAMASO MODULE DEMARRE');
 const $ = (id) => document.getElementById(id);
 let currentUser = null;
@@ -2933,6 +2951,9 @@ async function showDashboard(user) {
   }
 
   showDashboardShell(user);
+
+  // Admin 1 is independently verified by a guarded Supabase RPC.
+  await initPlatformAdminManagement();
 
   const { data: activeOrganisationId, error: organisationError } =
     await supabase.rpc('ensure_user_default_organisation');
