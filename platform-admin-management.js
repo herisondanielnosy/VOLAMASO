@@ -7,6 +7,178 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 
 let initialized = false;
 
+let cachedOrganisations = [];
+let cachedPermissions = [];
+let cachedLimits = [];
+
+function isLimitActive(limit) {
+  return !!limit && limit.is_grantable === true &&
+    (!limit.valid_until || Date.parse(limit.valid_until) > Date.now());
+}
+
+function dateInputValue(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+function renderDelegationEditor() {
+  const select = $('platformAdminOrganisationSelect');
+  const target = $('platformAdminDelegationEditor');
+  if (!select || !target) return;
+
+  const previous = select.value;
+  select.innerHTML = cachedOrganisations.map(org =>
+    '<option value="' + escapeHtml(org.organisation_id) + '">' +
+    escapeHtml(org.organisation_name) + '</option>'
+  ).join('');
+
+  if (cachedOrganisations.some(org => org.organisation_id === previous)) {
+    select.value = previous;
+  } else if (cachedOrganisations.length) {
+    select.value = cachedOrganisations[0].organisation_id;
+  }
+
+  const organisationId = select.value;
+  if (!organisationId) {
+    target.innerHTML = '<p class="empty">Tsy mbola misy organisation azo tantanana.</p>';
+    $('platformAdminApplyBtn').disabled = true;
+    return;
+  }
+
+  const limitMap = new Map(
+    cachedLimits
+      .filter(row => row.organisation_id === organisationId)
+      .map(row => [row.permission_id, row])
+  );
+
+  const groups = new Map();
+  cachedPermissions.forEach(permission => {
+    const module = permission.module_code || 'other';
+    if (!groups.has(module)) groups.set(module, []);
+    groups.get(module).push(permission);
+  });
+
+  target.innerHTML = Array.from(groups.entries()).sort((a, b) =>
+    a[0].localeCompare(b[0])
+  ).map(([module, items]) => {
+    const rows = items.map(permission => {
+      const limit = limitMap.get(permission.permission_id);
+      const granted = isLimitActive(limit);
+      const expiry = granted ? dateInputValue(limit.valid_until) : '';
+      return '<div style="display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid #e8edf3">' +
+        '<label style="display:flex;gap:9px;align-items:flex-start;margin:0;font-weight:normal;min-width:0">' +
+        '<input type="checkbox" data-permission-checkbox data-permission-id="' + escapeHtml(permission.permission_id) +
+        '" data-original-grant="' + String(granted) + '" data-original-expiry="' + escapeHtml(expiry) +
+        '" ' + (granted ? 'checked' : '') + ' style="width:auto;margin-top:3px;flex:0 0 auto">' +
+        '<span style="overflow-wrap:anywhere"><strong>' + escapeHtml(permission.permission_code) + '</strong>' +
+        (permission.is_sensitive ? ' <span class="pill" style="background:#fff0f0;color:#b42318">Sensible</span>' : '') +
+        '<small style="display:block;color:#718096;font-weight:normal;margin-top:3px">' +
+        escapeHtml(permission.description || permission.action_code || '') + '</small></span></label>' +
+        '<input type="date" data-permission-expiry data-permission-id="' + escapeHtml(permission.permission_id) +
+        '" value="' + escapeHtml(expiry) + '" ' + (granted ? '' : 'disabled') +
+        ' aria-label="Date d’expiration pour ' + escapeHtml(permission.permission_code) + '" style="padding:8px;font-size:12px">' +
+        '</div>';
+    }).join('');
+
+    return '<details style="padding:8px 0;border-bottom:1px solid #dce3eb">' +
+      '<summary style="cursor:pointer;font-weight:bold">' + escapeHtml(module) + ' · ' + items.length + '</summary>' +
+      '<div style="padding-top:6px">' + rows + '</div></details>';
+  }).join('');
+
+  $('platformAdminApplyBtn').disabled = false;
+}
+
+function onDelegationEditorChange(event) {
+  const checkbox = event.target.closest('[data-permission-checkbox]');
+  if (!checkbox) return;
+  const expiry = $('platformAdminDelegationEditor').querySelector(
+    '[data-permission-expiry][data-permission-id="' + checkbox.dataset.permissionId + '"]'
+  );
+  if (expiry) expiry.disabled = !checkbox.checked;
+}
+
+async function saveDelegationChanges() {
+  const message = $('platformAdminDelegationMessage');
+  const button = $('platformAdminApplyBtn');
+  const organisationId = $('platformAdminOrganisationSelect').value;
+  if (!organisationId) return;
+
+  const checkboxes = Array.from(
+    $('platformAdminDelegationEditor').querySelectorAll('[data-permission-checkbox]')
+  );
+  const changes = [];
+  let grantCount = 0;
+  let revokeCount = 0;
+  let sensitiveCount = 0;
+
+  checkboxes.forEach(checkbox => {
+    const id = checkbox.dataset.permissionId;
+    const expiryInput = $('platformAdminDelegationEditor').querySelector(
+      '[data-permission-expiry][data-permission-id="' + id + '"]'
+    );
+    const originalGrant = checkbox.dataset.originalGrant === 'true';
+    const originalExpiry = checkbox.dataset.originalExpiry || '';
+    const nextGrant = checkbox.checked;
+    const nextExpiry = nextGrant && expiryInput ? expiryInput.value : '';
+
+    if (nextGrant !== originalGrant || (nextGrant && nextExpiry !== originalExpiry)) {
+      const permission = cachedPermissions.find(item => item.permission_id === id);
+      changes.push({
+        permission_id: id,
+        is_grantable: nextGrant,
+        valid_until: nextGrant && nextExpiry
+          ? new Date(nextExpiry + 'T23:59:59').toISOString()
+          : null
+      });
+      if (nextGrant) grantCount++;
+      else revokeCount++;
+      if (permission && permission.is_sensitive) sensitiveCount++;
+    }
+  });
+
+  if (!changes.length) {
+    message.textContent = 'Tsy misy fanovana vaovao hotehirizina.';
+    message.className = 'message';
+    return;
+  }
+
+  const org = cachedOrganisations.find(item => item.organisation_id === organisationId);
+  const summary = 'Organisation : ' + (org?.organisation_name || organisationId) +
+    '\nPermissions homena : ' + grantCount +
+    '\nPermissions esorina : ' + revokeCount +
+    '\nPermissions sensibles voakasika : ' + sensitiveCount +
+    '\n\nHotehirizina miaraka ao anaty transaction iray ireo fanovana. Hanohy ve ianao?';
+
+  if (!window.confirm(summary)) return;
+
+  button.disabled = true;
+  message.textContent = '⏳ Tehirizina ny délégations...';
+  message.className = 'message';
+
+  try {
+    const { data, error } = await supabase.rpc(
+      'platform_apply_organisation_permission_limits',
+      { p_organisation_id: organisationId, p_changes: changes }
+    );
+    if (error) throw error;
+
+    await refreshPlatformAdmin();
+    message.textContent = '✓ Fanovana ' + Number(data || changes.length) +
+      ' voatahiry soa aman-tsara. Voarakitra ao amin’ny audit log ny taloha sy ny vaovao.';
+    message.className = 'message ok';
+  } catch (error) {
+    message.textContent = 'Tsy voatahiry ny fanovana: ' + (error.message || String(error));
+    message.className = 'message err';
+    console.error('Admin 1 delegation save:', error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+
 function renderTable(headers, rows, emptyMessage) {
   if (!rows.length) return `<p class="empty">${escapeHtml(emptyMessage)}</p>`;
   return `
@@ -92,15 +264,19 @@ async function refreshPlatformAdmin() {
     for (const result of [organisations, permissions, limits, logs]) {
       if (result.error) throw result.error;
     }
-    renderOrganisations(organisations.data || []);
-    renderPermissions(permissions.data || []);
-    renderLimits(limits.data || []);
+    cachedOrganisations = organisations.data || [];
+    cachedPermissions = permissions.data || [];
+    cachedLimits = limits.data || [];
+    renderOrganisations(cachedOrganisations);
+    renderPermissions(cachedPermissions);
+    renderLimits(cachedLimits);
+    renderDelegationEditor();
     renderAuditLogs(logs.data || []);
     $('platformAdminOrganisationCount').textContent = String((organisations.data || []).length);
     $('platformAdminPermissionCount').textContent = String((permissions.data || []).length);
     $('platformAdminLimitCount').textContent = String((limits.data || []).length);
     $('platformAdminAuditCount').textContent = String((logs.data || []).length);
-    message.textContent = '✓ Nohavaozina. Fijerena ihany no azo atao amin’ity dingana ity.';
+    message.textContent = '✓ Nohavaozina ny angona Admin 1.';
     message.className = 'message ok';
   } catch (error) {
     message.textContent = 'Tsy afaka naka ny angona Admin 1: ' + (error.message || String(error));
@@ -124,6 +300,9 @@ export async function initPlatformAdminManagement() {
     panel.hidden = false;
     if (!initialized) {
       $('platformAdminRefreshBtn').addEventListener('click', refreshPlatformAdmin);
+      $('platformAdminOrganisationSelect').addEventListener('change', renderDelegationEditor);
+      $('platformAdminDelegationEditor').addEventListener('change', onDelegationEditorChange);
+      $('platformAdminApplyBtn').addEventListener('click', saveDelegationChanges);
       initialized = true;
     }
     await refreshPlatformAdmin();
