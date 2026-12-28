@@ -1,0 +1,245 @@
+import { supabase } from './supabase.js';
+
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+
+let pendingInviteToken = null;
+try {
+  const match = location.hash.match(/(?:^#|&)invite=([a-f0-9]{64})(?:&|$)/i);
+  if (match) {
+    pendingInviteToken = match[1];
+    sessionStorage.setItem('volamaso_pending_org_invite', pendingInviteToken);
+    history.replaceState(null, '', location.pathname + location.search);
+  } else {
+    pendingInviteToken = sessionStorage.getItem('volamaso_pending_org_invite');
+  }
+} catch (error) {
+  console.warn('Invitation token storage unavailable:', error);
+}
+
+const hashToken = async token => {
+  const bytes = new TextEncoder().encode(token);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+};
+
+export async function initOrganisationManagement({ user, organisationId }) {
+  let activeOrganisationId = organisationId;
+
+  if (pendingInviteToken) {
+    const status = document.getElementById('organisationManagementStatus');
+    try {
+      const tokenHash = await hashToken(pendingInviteToken);
+      const { data, error } = await supabase.rpc('accept_organisation_invitation', {
+        p_token_hash: tokenHash
+      });
+      if (error) throw error;
+      if (!data) throw new Error('Invitation expirée ou déjà utilisée.');
+      activeOrganisationId = data;
+      sessionStorage.removeItem('volamaso_pending_org_invite');
+      pendingInviteToken = null;
+      if (status) status.textContent = 'Invitation acceptée. Bienvenue dans l’organisation.';
+    } catch (error) {
+      console.error('Acceptation invitation:', error);
+      if (status) status.textContent = 'Invitation non acceptée : ' + error.message;
+      sessionStorage.removeItem('volamaso_pending_org_invite');
+      pendingInviteToken = null;
+    }
+  }
+
+  const dashboard = document.getElementById('dashboard');
+  if (!dashboard) return activeOrganisationId;
+
+  let panel = document.getElementById('organisationManagementSection');
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = 'organisationManagementSection';
+    panel.className = 'section';
+    panel.innerHTML = `
+      <h2>🏢 Gestion de l’organisation</h2>
+      <p class="smallnote">Invitations, membres, rôles et historique des actions.</p>
+      <p id="organisationManagementStatus" class="message" aria-live="polite"></p>
+      <div id="organisationInviteControls">
+        <h3>Inviter un membre</h3>
+        <div class="form-grid">
+          <label>Email du membre<input id="organisationInviteEmail" type="email" autocomplete="email" placeholder="nom@exemple.com"></label>
+          <label>Rôle
+            <select id="organisationInviteRole">
+              <option value="member">Membre</option>
+              <option value="accountant">Comptable</option>
+              <option value="viewer">Lecteur</option>
+              <option value="admin">Administrateur</option>
+            </select>
+          </label>
+        </div>
+        <div class="btnrow">
+          <button type="button" class="add" id="organisationCreateInviteBtn">Créer le lien</button>
+          <button type="button" class="soft" id="organisationCopyInviteBtn" disabled>Copier</button>
+          <button type="button" class="soft" id="organisationWhatsAppInviteBtn" disabled>Partager WhatsApp</button>
+        </div>
+        <p id="organisationInviteLink" class="smallnote" style="overflow-wrap:anywhere"></p>
+      </div>
+      <hr>
+      <h3>Membres de l’organisation</h3>
+      <button type="button" class="soft" id="organisationRefreshBtn">↻ Actualiser</button>
+      <div id="organisationMembersList"><p class="empty">Chargement...</p></div>
+      <div id="organisationInvitationsArea">
+        <hr><h3>Invitations en cours</h3>
+        <div id="organisationInvitationsList"><p class="empty">Chargement...</p></div>
+      </div>
+      <div id="organisationAuditArea">
+        <hr><h3>Journal d’audit</h3>
+        <div id="organisationAuditList"><p class="empty">Chargement...</p></div>
+      </div>
+    `;
+    const publicSection = document.getElementById('publicMembersSection');
+    if (publicSection?.parentNode) publicSection.parentNode.insertBefore(panel, publicSection.nextSibling);
+    else dashboard.prepend(panel);
+  }
+
+  const $ = id => document.getElementById(id);
+  const status = message => { $('organisationManagementStatus').textContent = message || ''; };
+  let latestInviteUrl = '';
+  let busy = false;
+
+  const isManager = async () => {
+    const { data, error } = await supabase.rpc('list_organisation_members', {
+      p_organisation_id: activeOrganisationId, p_limit: 100, p_offset: 0
+    });
+    if (error) throw error;
+    const self = (data || []).find(row => row.user_id === user.id);
+    return { members: data || [], selfRole: self?.role || 'viewer' };
+  };
+
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    $('organisationMembersList').textContent = 'Chargement des membres...';
+    try {
+      const { members, selfRole } = await isManager();
+      const canManage = ['owner', 'admin'].includes(selfRole);
+      $('organisationInviteControls').hidden = !canManage;
+      $('organisationInvitationsArea').hidden = !canManage;
+      $('organisationAuditArea').hidden = !canManage;
+      $('organisationMembersList').innerHTML = members.length ? members.map(member => {
+        const protectedOwner = member.role === 'owner';
+        const controls = canManage && !protectedOwner ? `
+          <div class="btnrow" style="margin-top:6px">
+            <select data-member-role="${escapeHtml(member.user_id)}">
+              ${['admin','accountant','member','viewer'].map(role => `<option value="${role}" ${member.role === role ? 'selected' : ''}>${role}</option>`).join('')}
+            </select>
+            <button type="button" class="soft" data-action="role" data-user="${escapeHtml(member.user_id)}">Modifier rôle</button>
+            <button type="button" class="soft" data-action="status" data-user="${escapeHtml(member.user_id)}" data-status="${member.status === 'active' ? 'suspended' : 'active'}">${member.status === 'active' ? 'Suspendre' : 'Réactiver'}</button>
+            <button type="button" class="danger" data-action="remove" data-user="${escapeHtml(member.user_id)}">Retirer</button>
+          </div>` : '';
+        return `<article class="card" style="margin:8px 0">
+          <strong>${escapeHtml(member.email || member.user_id)}</strong>
+          <span> — ${escapeHtml(member.role)} / ${escapeHtml(member.status)}</span>
+          ${controls}
+        </article>`;
+      }).join('') : '<p class="empty">Aucun membre trouvé.</p>';
+
+      if (canManage) {
+        const [invites, logs] = await Promise.all([
+          supabase.rpc('list_organisation_invitations', { p_organisation_id: activeOrganisationId, p_limit: 100, p_offset: 0 }),
+          supabase.rpc('list_organisation_audit_logs', { p_organisation_id: activeOrganisationId, p_limit: 100, p_offset: 0 })
+        ]);
+        if (invites.error) throw invites.error;
+        if (logs.error) throw logs.error;
+        $('organisationInvitationsList').innerHTML = (invites.data || []).length
+          ? invites.data.map(item => `<p class="smallnote">${escapeHtml(item.email)} — ${escapeHtml(item.role)} — ${escapeHtml(item.status)} — expire ${escapeHtml(item.expires_at)}</p>`).join('')
+          : '<p class="empty">Aucune invitation.</p>';
+        $('organisationAuditList').innerHTML = (logs.data || []).length
+          ? logs.data.map(item => `<p class="smallnote">${escapeHtml(item.action)} — ${escapeHtml(item.created_at)} — utilisateur : ${escapeHtml(item.target_user_id || '—')}</p>`).join('')
+          : '<p class="empty">Aucune activité enregistrée.</p>';
+      }
+    } catch (error) {
+      $('organisationMembersList').textContent = 'Erreur : ' + error.message;
+      status('Tsy afaka naka ny angona: ' + error.message);
+    } finally {
+      busy = false;
+    }
+  }
+
+  $('organisationCreateInviteBtn')?.addEventListener('click', async () => {
+    const email = $('organisationInviteEmail').value.trim().toLowerCase();
+    const role = $('organisationInviteRole').value;
+    if (!email) return status('Ampidiro aloha ny adiresy email.');
+    const button = $('organisationCreateInviteBtn');
+    button.disabled = true;
+    try {
+      const { data, error } = await supabase.functions.invoke('create-organisation-invitation-link', {
+        body: { organisation_id: activeOrganisationId, email, role }
+      });
+      if (error) throw error;
+      latestInviteUrl = data?.invitation_url || '';
+      if (!latestInviteUrl) throw new Error('Tsy nahazo rohy invitation.');
+      $('organisationInviteLink').textContent = latestInviteUrl;
+      $('organisationCopyInviteBtn').disabled = false;
+      $('organisationWhatsAppInviteBtn').disabled = false;
+      status('Rohy invitation voaforona. Manan-kery 7 andro.');
+      await refresh();
+    } catch (error) {
+      status('Tsy nahomby ny famoronana invitation: ' + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('organisationCopyInviteBtn')?.addEventListener('click', async () => {
+    if (!latestInviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(latestInviteUrl);
+      status('Voacopier-na ny rohy invitation.');
+    } catch {
+      status('Tsy afaka manao copie automatique. Safidio ary adikao ilay rohy aseho.');
+    }
+  });
+
+  $('organisationWhatsAppInviteBtn')?.addEventListener('click', () => {
+    if (!latestInviteUrl) return;
+    const message = 'Manasa anao hiditra ao amin’ny VOLAMASO. Sokafy ity rohy ity: ' + latestInviteUrl;
+    window.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank', 'noopener');
+  });
+
+  $('organisationRefreshBtn')?.addEventListener('click', refresh);
+  $('organisationMembersList')?.addEventListener('click', async event => {
+    const button = event.target.closest('button[data-action]');
+    if (!button) return;
+    const userId = button.dataset.user;
+    const action = button.dataset.action;
+    button.disabled = true;
+    try {
+      if (action === 'role') {
+        const role = $('organisationMembersList').querySelector(`select[data-member-role="${CSS.escape(userId)}"]`)?.value;
+        if (!role || !confirm('Hanova ny andraikitry ny mpikambana ve?')) return;
+        const { error } = await supabase.rpc('update_organisation_member_role', {
+          p_organisation_id: activeOrganisationId, p_user_id: userId, p_new_role: role
+        });
+        if (error) throw error;
+      } else if (action === 'status') {
+        if (!confirm(button.dataset.status === 'suspended' ? 'Hampiato ity mpikambana ity ve?' : 'Hamerina hampiasa ity kaonty ity ve?')) return;
+        const { error } = await supabase.rpc('update_organisation_member_status', {
+          p_organisation_id: activeOrganisationId, p_user_id: userId, p_new_status: button.dataset.status
+        });
+        if (error) throw error;
+      } else if (action === 'remove') {
+        if (!confirm('Esorina amin’ity organisation ity ve ity mpikambana ity?')) return;
+        const { error } = await supabase.rpc('remove_organisation_member', {
+          p_organisation_id: activeOrganisationId, p_user_id: userId
+        });
+        if (error) throw error;
+      }
+      status('Vita ny fanovana.');
+      await refresh();
+    } catch (error) {
+      status('Tsy nahomby: ' + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  await refresh();
+  return activeOrganisationId;
+}
