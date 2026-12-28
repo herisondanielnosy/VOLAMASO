@@ -75,7 +75,8 @@ export async function initOrganisationManagement({ user, organisationId }) {
         </div>
         <div class="btnrow">
           <button type="button" class="add" id="organisationCreateInviteBtn">Créer le lien</button>
-          <button type="button" class="soft" id="organisationCopyInviteBtn" disabled>Copier</button>
+          <button type="button" class="soft" id="organisationCopyInviteBtn" disabled>Copier le lien</button>
+          <button type="button" class="soft" id="organisationCopyMessageBtn" disabled>Copier le message</button>
           <button type="button" class="soft" id="organisationWhatsAppInviteBtn" disabled>Partager WhatsApp</button>
         </div>
         <p id="organisationInviteLink" class="smallnote" style="overflow-wrap:anywhere"></p>
@@ -101,6 +102,7 @@ export async function initOrganisationManagement({ user, organisationId }) {
   const $ = id => document.getElementById(id);
   const status = message => { $('organisationManagementStatus').textContent = message || ''; };
   let latestInviteUrl = '';
+  let latestInviteMessage = '';
   let busy = false;
 
   const isManager = async () => {
@@ -175,10 +177,33 @@ export async function initOrganisationManagement({ user, organisationId }) {
       if (error) throw error;
       latestInviteUrl = data?.invitation_url || '';
       if (!latestInviteUrl) throw new Error('Tsy nahazo rohy invitation.');
+      const roleLabels = {
+        admin: 'Administrateur',
+        accountant: 'Comptable',
+        member: 'Membre',
+        viewer: 'Lecteur'
+      };
+      const expiry = data?.expires_at
+        ? new Date(data.expires_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+        : 'dans 7 jours';
+      latestInviteMessage = [
+        'Bonjour,',
+        'Vous êtes invité(e) à rejoindre une organisation sur VOLAMASO.',
+        '',
+        'Adresse email à utiliser : ' + email,
+        'Rôle proposé : ' + (roleLabels[role] || role),
+        'Expiration de l’invitation : ' + expiry,
+        '',
+        'Ouvrez ce lien, puis connectez-vous avec exactement la même adresse email :',
+        latestInviteUrl,
+        '',
+        'Si vous utilisez une autre adresse email, l’invitation ne pourra pas être acceptée.'
+      ].join('\\n');
       $('organisationInviteLink').textContent = latestInviteUrl;
       $('organisationCopyInviteBtn').disabled = false;
+      $('organisationCopyMessageBtn').disabled = false;
       $('organisationWhatsAppInviteBtn').disabled = false;
-      status('Rohy invitation voaforona. Manan-kery 7 andro.');
+      status('Rohy invitation voaforona. Tsy mbola nalefa tamin’ny email; azonao zaraina amin’ny WhatsApp na SMS.');
       await refresh();
     } catch (error) {
       status('Tsy nahomby ny famoronana invitation: ' + error.message);
@@ -197,10 +222,19 @@ export async function initOrganisationManagement({ user, organisationId }) {
     }
   });
 
+  $('organisationCopyMessageBtn')?.addEventListener('click', async () => {
+    if (!latestInviteMessage) return;
+    try {
+      await navigator.clipboard.writeText(latestInviteMessage);
+      status('Voacopier-na ny hafatra feno. Azonao apetaka amin’ny WhatsApp, SMS na email.');
+    } catch {
+      status('Tsy afaka manao copie automatique. Adikao ny rohy ary alefaso miaraka amin’ny adiresy email sy andraikitra.');
+    }
+  });
+
   $('organisationWhatsAppInviteBtn')?.addEventListener('click', () => {
-    if (!latestInviteUrl) return;
-    const message = 'Manasa anao hiditra ao amin’ny VOLAMASO. Sokafy ity rohy ity: ' + latestInviteUrl;
-    window.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank', 'noopener');
+    if (!latestInviteMessage) return;
+    window.open('https://wa.me/?text=' + encodeURIComponent(latestInviteMessage), '_blank', 'noopener');
   });
 
   $('organisationRefreshBtn')?.addEventListener('click', refresh);
