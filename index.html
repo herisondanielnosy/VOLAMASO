@@ -1139,9 +1139,10 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   <h2>📚 Plan Comptable Général 2005</h2>
 
   <p class="smallnote">
-    Rafitra ofisialy PCG Madagascar 2005.
-    Ny Administrateur irery no manome na manaisotra
-    ny fahazoan-dalana hijery sy hampiasa azy.
+    Rafitra PCG Madagascar 2005. Ny PDG sy ny Comptable ao amin’ny
+    société manana abonnement payant actif dia mahazo mijery sy mampiasa
+    ny PCG automatiquement. Ny Administrateur VOLAMASO kosa afaka manome
+    fahazoan-dalana manokana ho an’ny mpikambana hafa.
   </p>
 
   <!-- TOERAN'NY FANGATAHANA HO AN'NY MPikambana -->
@@ -3187,6 +3188,20 @@ async function loadPcgAccounts() {
   await loadPcgAccounts();
   accountsPanel.hidden = false;
   return;
+  }
+
+  const { data: paidAccess, error: paidAccessError } =
+    await supabase.rpc('has_paid_pcg_access');
+
+  if (paidAccessError) throw paidAccessError;
+
+  if (paidAccess === true) {
+    status.textContent =
+      '✓ PCG 2005 inclus : accès automatique pour le PDG/Comptable de votre société abonnée.';
+    requestForm.hidden = true;
+    await loadPcgAccounts();
+    accountsPanel.hidden = false;
+    return;
   }
 
   const { data: grant, error: grantError } = await supabase
