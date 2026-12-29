@@ -150,9 +150,8 @@ export async function initAccountingFrameworkSettings({ user, organisationId }) 
 
   const latestEffectiveDate = history[0]?.effective_from || '2026-12-31';
   const nextAllowedDate = (() => {
-    const d = new Date(latestEffectiveDate + 'T00:00:00');
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
+    const [year, month, day] = latestEffectiveDate.split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
   })();
   $('frameworkEffectiveDate').min = nextAllowedDate;
   if ($('frameworkEffectiveDate').value < nextAllowedDate) $('frameworkEffectiveDate').value = nextAllowedDate;
