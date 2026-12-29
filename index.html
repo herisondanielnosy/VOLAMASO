@@ -1826,7 +1826,8 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     <h5>＋ Créer une caisse ou un compte</h5>
     <div class="form-group"><label for="treasuryAccountName">Nom du compte</label><input id="treasuryAccountName" type="text" placeholder="Ex. Caisse principale"></div>
     <div class="form-group"><label for="treasuryAccountType">Type</label><select id="treasuryAccountType"><option value="CASH">Caisse</option><option value="MOBILE_MONEY">Mobile Money</option><option value="BANK">Banque</option><option value="OTHER">Autre</option></select></div>
-    <div class="form-group"><label for="treasuryOpeningBalance">Solde initial (Ar)</label><input id="treasuryOpeningBalance" type="number" min="0" step="0.01" value="0"></div>
+    <div class="form-group"><label for="treasuryOpeningBalance">Solde initial (Ar)</label><input id="treasuryOpeningBalance" type="number" min="0" step="0.01" value="0" readonly aria-readonly="true"></div>
+    <p class="smallnote">Le compte est créé avec un solde de 0 Ar. Seuls les fonds réellement reçus peuvent être ajoutés ensuite par un dépôt enregistré et justifié.</p>
     <button class="secondary" type="button" id="createTreasuryAccountBtn">Créer le compte</button>
     <p id="treasuryAccountMessage" class="message" aria-live="polite"></p>
     <h5>📋 Comptes et soldes</h5>
@@ -10010,6 +10011,23 @@ async function loadTreasuryAccounts() {
         (row.direction === 'IN' ? 1 : -1) * Number(row.amount || 0);
     });
     window.volamasoTreasuryAccounts = accounts || [];
+    const activeAccounts = (accounts || []).filter(a => a.is_active);
+    const movementButton = $('submitTreasuryMovementBtn');
+    const transferButton = $('submitTreasuryTransferBtn');
+    if (movementButton) movementButton.disabled = activeAccounts.length === 0;
+    if (transferButton) transferButton.disabled = activeAccounts.length < 2;
+    const movementMessage = $('treasuryMovementMessage');
+    const transferMessage = $('treasuryTransferMessage');
+    if (movementMessage && activeAccounts.length === 0) {
+      movementMessage.textContent = 'Aucun compte actif. Créez un compte puis enregistrez uniquement les fonds réellement reçus.';
+    } else if (movementMessage && movementMessage.textContent.startsWith('Aucun compte actif')) {
+      movementMessage.textContent = '';
+    }
+    if (transferMessage && activeAccounts.length < 2) {
+      transferMessage.textContent = 'Le transfert nécessite deux comptes actifs.';
+    } else if (transferMessage && transferMessage.textContent.startsWith('Le transfert nécessite')) {
+      transferMessage.textContent = '';
+    }
     const selectorIds = ['treasuryMovementAccount','treasuryTransferFrom','treasuryTransferTo'];
     selectorIds.forEach(id => {
       const select = $(id);
@@ -10018,7 +10036,7 @@ async function loadTreasuryAccounts() {
       const placeholder = id === 'treasuryTransferFrom' ? 'Choisir le compte source' :
         id === 'treasuryTransferTo' ? 'Choisir le compte destinataire' : 'Choisir un compte actif';
       select.innerHTML = '<option value="">' + placeholder + '</option>' +
-        (accounts || []).filter(a => a.is_active).map(a =>
+        activeAccounts.map(a =>
           '<option value="' + saleSafe(a.id) + '">' + saleSafe(a.account_name) +
           ' (' + saleSafe(a.account_type) + ' — ' + saleSafe(a.currency_code) + ')</option>'
         ).join('');
@@ -10110,12 +10128,12 @@ $('createTreasuryAccountBtn').addEventListener('click', async () => {
   if (!orgId) { message.textContent = 'Organisation active introuvable.'; return; }
   const name = $('treasuryAccountName').value.trim();
   const opening = Number($('treasuryOpeningBalance').value || 0);
-  if (!name || !Number.isFinite(opening) || opening < 0) { message.textContent = 'Vérifiez le nom et le solde initial.'; return; }
+  if (!name || opening !== 0) { message.textContent = 'Le compte doit être créé avec un solde initial de 0 Ar. Enregistrez ensuite uniquement les fonds réellement reçus.'; return; }
   button.disabled = true;
   try {
     const { data, error } = await supabase.rpc('treasury_create_cash_account', {
       p_organisation_id: orgId, p_account_name: name, p_account_type: $('treasuryAccountType').value,
-      p_currency_code: 'MGA', p_opening_balance: opening, p_account_code: null
+      p_currency_code: 'MGA', p_opening_balance: 0, p_account_code: null
     });
     if (error) throw error;
     $('treasuryAccountName').value = '';
