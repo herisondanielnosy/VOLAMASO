@@ -1834,6 +1834,31 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     <div id="treasuryAccountsList"><p class="empty">Cliquez sur Actualiser les comptes.</p></div>
     <h5>📚 Historique des encaissements</h5>
     <div id="treasuryPaymentsList"><p class="empty">Les paiements seront affichés ici.</p></div>
+
+    <hr>
+    <h5>↕️ Dépôt ou retrait</h5>
+    <p class="smallnote">Chaque opération reçoit une référence unique. Le retrait est refusé si le solde disponible est insuffisant.</p>
+    <div class="form-group"><label for="treasuryMovementAccount">Caisse / compte</label><select id="treasuryMovementAccount"><option value="">Choisir un compte actif</option></select></div>
+    <div class="form-group"><label for="treasuryMovementType">Type d’opération</label><select id="treasuryMovementType"><option value="DEPOSIT">Dépôt / entrée de fonds</option><option value="WITHDRAWAL">Retrait / sortie de fonds</option></select></div>
+    <div class="form-group"><label for="treasuryMovementAmount">Montant (Ar)</label><input id="treasuryMovementAmount" type="number" min="0.01" step="0.01" placeholder="Montant"></div>
+    <div class="form-group"><label for="treasuryMovementDescription">Motif obligatoire</label><input id="treasuryMovementDescription" type="text" placeholder="Ex. Approvisionnement de caisse, dépense..."></div>
+    <button class="secondary" type="button" id="submitTreasuryMovementBtn">Enregistrer le dépôt / retrait</button>
+    <p id="treasuryMovementMessage" class="message" aria-live="polite"></p>
+
+    <hr>
+    <h5>🔁 Transfert entre caisses / comptes</h5>
+    <p class="smallnote">Le transfert est enregistré en une seule opération avec deux mouvements équilibrés : sortie du compte source et entrée dans le compte destinataire.</p>
+    <div class="form-group"><label for="treasuryTransferFrom">Compte source</label><select id="treasuryTransferFrom"><option value="">Choisir le compte source</option></select></div>
+    <div class="form-group"><label for="treasuryTransferTo">Compte destinataire</label><select id="treasuryTransferTo"><option value="">Choisir le compte destinataire</option></select></div>
+    <div class="form-group"><label for="treasuryTransferAmount">Montant à transférer (Ar)</label><input id="treasuryTransferAmount" type="number" min="0.01" step="0.01" placeholder="Montant"></div>
+    <div class="form-group"><label for="treasuryTransferDescription">Motif obligatoire</label><input id="treasuryTransferDescription" type="text" placeholder="Ex. Transfert de caisse vers Mobile Money"></div>
+    <button class="secondary" type="button" id="submitTreasuryTransferBtn">Effectuer le transfert</button>
+    <p id="treasuryTransferMessage" class="message" aria-live="polite"></p>
+
+    <h5>📒 Historique des mouvements de trésorerie</h5>
+    <div id="treasuryMovementsList"><p class="empty">Les mouvements de caisse seront affichés ici.</p></div>
+    <h5>🔁 Historique des transferts</h5>
+    <div id="treasuryTransfersList"><p class="empty">Les transferts seront affichés ici.</p></div>
   </section>
 </div>
 
@@ -9985,6 +10010,20 @@ async function loadTreasuryAccounts() {
         (row.direction === 'IN' ? 1 : -1) * Number(row.amount || 0);
     });
     window.volamasoTreasuryAccounts = accounts || [];
+    const selectorIds = ['treasuryMovementAccount','treasuryTransferFrom','treasuryTransferTo'];
+    selectorIds.forEach(id => {
+      const select = $(id);
+      if (!select) return;
+      const previous = select.value;
+      const placeholder = id === 'treasuryTransferFrom' ? 'Choisir le compte source' :
+        id === 'treasuryTransferTo' ? 'Choisir le compte destinataire' : 'Choisir un compte actif';
+      select.innerHTML = '<option value="">' + placeholder + '</option>' +
+        (accounts || []).filter(a => a.is_active).map(a =>
+          '<option value="' + saleSafe(a.id) + '">' + saleSafe(a.account_name) +
+          ' (' + saleSafe(a.account_type) + ' — ' + saleSafe(a.currency_code) + ')</option>'
+        ).join('');
+      if (previous && [...select.options].some(option => option.value === previous)) select.value = previous;
+    });
     if (!accounts?.length) {
       host.innerHTML = '<p class="empty">Aucun compte créé. Créez d’abord une caisse ou un compte.</p>';
     } else {
@@ -10020,10 +10059,49 @@ async function loadTreasuryAccounts() {
             '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
+    await loadTreasuryMovements();
   } catch (error) {
     host.innerHTML = '<p class="message">Erreur : ' + saleSafe(error.message) + '</p>';
     console.error('Trésorerie:', error);
   }
+}
+async function loadTreasuryMovements() {
+  const orgId = window.activeOrganisationId;
+  const movementHost = $('treasuryMovementsList');
+  const transferHost = $('treasuryTransfersList');
+  if (!orgId || !movementHost || !transferHost) return;
+  const accounts = window.volamasoTreasuryAccounts || [];
+  const accountMap = Object.fromEntries(accounts.map(a => [a.id, a.account_name]));
+  const { data: rows, error } = await supabase.from('cash_transactions')
+    .select('id,reference_code,cash_account_id,direction,amount,currency_code,transaction_type,transaction_at,description')
+    .eq('organisation_id', orgId).order('transaction_at', { ascending: false }).limit(250);
+  if (error) throw error;
+  movementHost.innerHTML = rows?.length
+    ? '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Date</th><th>Référence</th><th>Compte</th><th>Opération</th><th>Montant</th><th>Motif</th></tr></thead><tbody>' +
+      rows.map(row => '<tr><td>' + saleSafe(new Date(row.transaction_at).toLocaleString('fr-FR')) +
+        '</td><td><strong>' + saleSafe(row.reference_code) + '</strong></td><td>' +
+        saleSafe(accountMap[row.cash_account_id] || 'Compte') + '</td><td>' +
+        saleSafe(row.transaction_type) + (row.direction === 'IN' ? ' (Entrée)' : ' (Sortie)') +
+        '</td><td class="treasury-number">' + (row.direction === 'IN' ? '+' : '−') +
+        Number(row.amount).toLocaleString('fr-FR') + ' ' + saleSafe(row.currency_code) +
+        '</td><td>' + saleSafe(row.description || '—') + '</td></tr>').join('') +
+      '</tbody></table></div>'
+    : '<p class="empty">Aucun mouvement de trésorerie enregistré.</p>';
+
+  const { data: transfers, error: transferError } = await supabase.from('treasury_transfers')
+    .select('id,reference_code,from_account_id,to_account_id,amount,currency_code,transferred_at,description')
+    .eq('organisation_id', orgId).order('transferred_at', { ascending: false }).limit(250);
+  if (transferError) throw transferError;
+  transferHost.innerHTML = transfers?.length
+    ? '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Date</th><th>Référence transfert</th><th>Source</th><th>Destination</th><th>Montant</th><th>Motif</th></tr></thead><tbody>' +
+      transfers.map(row => '<tr><td>' + saleSafe(new Date(row.transferred_at).toLocaleString('fr-FR')) +
+        '</td><td><strong>' + saleSafe(row.reference_code) + '</strong></td><td>' +
+        saleSafe(accountMap[row.from_account_id] || 'Compte') + '</td><td>' +
+        saleSafe(accountMap[row.to_account_id] || 'Compte') + '</td><td class="treasury-number">' +
+        Number(row.amount).toLocaleString('fr-FR') + ' ' + saleSafe(row.currency_code) +
+        '</td><td>' + saleSafe(row.description || '—') + '</td></tr>').join('') +
+      '</tbody></table></div>'
+    : '<p class="empty">Aucun transfert enregistré.</p>';
 }
 $('createTreasuryAccountBtn').addEventListener('click', async () => {
   const message = $('treasuryAccountMessage');
@@ -10049,6 +10127,71 @@ $('createTreasuryAccountBtn').addEventListener('click', async () => {
   } finally { button.disabled = false; }
 });
 $('refreshTreasuryBtn').addEventListener('click', loadTreasuryAccounts);
+$('submitTreasuryMovementBtn').addEventListener('click', async () => {
+  const button = $('submitTreasuryMovementBtn');
+  const message = $('treasuryMovementMessage');
+  const orgId = window.activeOrganisationId;
+  const accountId = $('treasuryMovementAccount').value;
+  const amount = Number($('treasuryMovementAmount').value);
+  const description = $('treasuryMovementDescription').value.trim();
+  if (!orgId || !accountId || !Number.isFinite(amount) || amount <= 0 || !description) {
+    message.textContent = 'Choisissez une caisse, indiquez un montant positif et précisez le motif.';
+    return;
+  }
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.rpc('treasury_record_cash_movement_v1', {
+      p_organisation_id: orgId,
+      p_cash_account_id: accountId,
+      p_operation_type: $('treasuryMovementType').value,
+      p_amount: amount,
+      p_transaction_at: new Date().toISOString(),
+      p_description: description
+    });
+    if (error) throw error;
+    message.textContent = 'Opération enregistrée : ' + data.reference_code +
+      ' — Nouveau solde : ' + Number(data.balance_after).toLocaleString('fr-FR') + ' MGA.';
+    $('treasuryMovementAmount').value = '';
+    $('treasuryMovementDescription').value = '';
+    await loadTreasuryAccounts();
+  } catch (error) {
+    message.textContent = 'Erreur : ' + error.message;
+  } finally { button.disabled = false; }
+});
+$('submitTreasuryTransferBtn').addEventListener('click', async () => {
+  const button = $('submitTreasuryTransferBtn');
+  const message = $('treasuryTransferMessage');
+  const orgId = window.activeOrganisationId;
+  const fromId = $('treasuryTransferFrom').value;
+  const toId = $('treasuryTransferTo').value;
+  const amount = Number($('treasuryTransferAmount').value);
+  const description = $('treasuryTransferDescription').value.trim();
+  if (!orgId || !fromId || !toId || fromId === toId ||
+      !Number.isFinite(amount) || amount <= 0 || !description) {
+    message.textContent = 'Choisissez deux comptes différents, un montant positif et précisez le motif.';
+    return;
+  }
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.rpc('treasury_transfer_between_accounts_v1', {
+      p_organisation_id: orgId,
+      p_from_account_id: fromId,
+      p_to_account_id: toId,
+      p_amount: amount,
+      p_transferred_at: new Date().toISOString(),
+      p_description: description
+    });
+    if (error) throw error;
+    message.textContent = 'Transfert enregistré : ' + data.reference_code +
+      ' — Solde source après transfert : ' +
+      Number(data.source_balance_after).toLocaleString('fr-FR') + ' MGA.';
+    $('treasuryTransferAmount').value = '';
+    $('treasuryTransferDescription').value = '';
+    await loadTreasuryAccounts();
+  } catch (error) {
+    message.textContent = 'Erreur : ' + error.message;
+  } finally { button.disabled = false; }
+});
 
 async function showSaleHistoryDetail(saleId) {
   const detail = $('salesHistoryDetail');
