@@ -1518,6 +1518,49 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   </div>
  <hr>
 
+
+<hr>
+<div class="card" id="purchaseReceiptPanel">
+  <h3>🧾 Achat et réception de stock</h3>
+  <p class="smallnote">Enregistrez un achat et réceptionnez les quantités en une seule opération. Les unités et conversions sont conservées dans l’historique. Le suivi par lot reste facultatif.</p>
+  <button class="secondary" type="button" id="loadPurchaseProductsBtn">Préparer un nouvel achat</button>
+  <p id="purchaseReceiptMessage" class="message" aria-live="polite"></p>
+  <div id="purchaseReceiptForm" hidden>
+    <div class="form-group">
+      <label for="purchaseSupplier">Fournisseur</label>
+      <input type="text" id="purchaseSupplier" placeholder="Nom du fournisseur">
+    </div>
+    <div class="form-group">
+      <label for="purchaseInvoiceReference">Référence facture</label>
+      <input type="text" id="purchaseInvoiceReference" placeholder="Numéro de facture (facultatif)">
+    </div>
+    <div class="form-group">
+      <label for="purchaseDate">Date d’achat</label>
+      <input type="date" id="purchaseDate">
+    </div>
+    <h4>Articles achetés</h4>
+    <div id="purchaseReceiptLines"></div>
+    <button class="secondary" type="button" id="addPurchaseLineBtn">＋ Ajouter un article</button>
+    <div class="form-group">
+      <label for="purchaseGlobalDiscount">Remise globale (Ar)</label>
+      <input type="number" id="purchaseGlobalDiscount" min="0" step="0.01" value="0">
+    </div>
+    <div class="form-group">
+      <label for="purchaseTransportCost">Frais de transport (Ar)</label>
+      <input type="number" id="purchaseTransportCost" min="0" step="0.01" value="0">
+    </div>
+    <div class="form-group">
+      <label for="purchaseAdditionalCost">Autres frais (Ar)</label>
+      <input type="number" id="purchaseAdditionalCost" min="0" step="0.01" value="0">
+    </div>
+    <div class="form-group">
+      <label for="purchaseNotes">Notes</label>
+      <textarea id="purchaseNotes" rows="2" placeholder="Notes facultatives"></textarea>
+    </div>
+    <button class="primary" type="button" id="receivePurchaseBtn">Valider l’achat et réceptionner le stock</button>
+  </div>
+</div>
+<hr>
 <h3>➕ Ajouter un produit</h3>
 
 <div class="form-group">
@@ -8226,6 +8269,253 @@ $('modifierProduitBtn').addEventListener(
   'click',
   modifierProduit
 );
+
+const purchaseReceiptState = { products: [], units: [] };
+
+function purchaseEscapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
+async function loadPurchaseProductOptions() {
+  const message = $('purchaseReceiptMessage');
+  const form = $('purchaseReceiptForm');
+  const button = $('loadPurchaseProductsBtn');
+  const organisationId = window.activeOrganisationId;
+
+  if (!currentUser || !organisationId) {
+    message.textContent = 'Organisation active ou session introuvable.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Vérification des droits et chargement des produits...';
+
+  try {
+    const { data: canManage, error: permissionError } = await supabase.rpc(
+      'organisation_has_permission',
+      { p_organisation_id: organisationId, p_permission_code: 'inventory.manage' }
+    );
+    if (permissionError) throw permissionError;
+    if (canManage !== true) {
+      form.hidden = true;
+      message.textContent = 'Vous ne disposez pas de la permission inventory.manage pour réceptionner des achats.';
+      return;
+    }
+
+    const { data: products, error: productsError } = await supabase
+      .from('products')
+      .select('id,name')
+      .eq('organisation_id', organisationId)
+      .order('name');
+    if (productsError) throw productsError;
+
+    const { data: units, error: unitsError } = await supabase
+      .from('product_units')
+      .select('id,product_id,unit_name,conversion_to_base,is_base_unit')
+      .eq('organisation_id', organisationId)
+      .eq('is_purchase_unit', true)
+      .eq('is_active', true)
+      .order('unit_name');
+    if (unitsError) throw unitsError;
+
+    purchaseReceiptState.products = products || [];
+    purchaseReceiptState.units = units || [];
+
+    if (!purchaseReceiptState.products.length) {
+      form.hidden = true;
+      message.textContent = 'Aucun produit disponible dans cette organisation.';
+      return;
+    }
+
+    $('purchaseReceiptLines').innerHTML = '';
+    $('purchaseDate').value = localDate();
+    $('purchaseGlobalDiscount').value = '0';
+    $('purchaseTransportCost').value = '0';
+    $('purchaseAdditionalCost').value = '0';
+    $('purchaseNotes').value = '';
+    addPurchaseReceiptLine();
+    form.hidden = false;
+    message.textContent = 'Produits chargés. Complétez les articles puis validez la réception.';
+  } catch (error) {
+    console.error('Chargement formulaire achat:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function addPurchaseReceiptLine() {
+  const container = $('purchaseReceiptLines');
+  const row = document.createElement('div');
+  row.className = 'card purchase-line';
+  row.style.marginBottom = '12px';
+
+  const productOptions = purchaseReceiptState.products.map(product =>
+    '<option value="' + purchaseEscapeHtml(product.id) + '">' +
+    purchaseEscapeHtml(product.name) + '</option>'
+  ).join('');
+
+  row.innerHTML = `
+    <div class="form-group">
+      <label>Produit</label>
+      <select class="purchase-product">
+        <option value="">Choisir un produit</option>${productOptions}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Unité d’achat</label>
+      <select class="purchase-unit" disabled>
+        <option value="">Choisir d’abord un produit</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Quantité achetée</label>
+      <input class="purchase-quantity" type="number" min="0.0001" step="0.0001" value="1">
+    </div>
+    <div class="form-group">
+      <label>Prix d’achat par unité (Ar)</label>
+      <input class="purchase-unit-price" type="number" min="0" step="0.01" value="0">
+    </div>
+    <div class="form-group">
+      <label>Remise sur cette ligne (Ar)</label>
+      <input class="purchase-line-discount" type="number" min="0" step="0.01" value="0">
+    </div>
+    <details>
+      <summary>Suivi facultatif du lot</summary>
+      <div class="form-group">
+        <label>Numéro de lot</label>
+        <input class="purchase-lot-number" type="text" placeholder="Facultatif">
+      </div>
+      <div class="form-group">
+        <label>Date de fabrication</label>
+        <input class="purchase-manufacture-date" type="date">
+      </div>
+      <div class="form-group">
+        <label>Date d’expiration</label>
+        <input class="purchase-expiry-date" type="date">
+      </div>
+    </details>
+    <button class="danger purchase-remove-line" type="button">Supprimer cette ligne</button>
+  `;
+
+  const productSelect = row.querySelector('.purchase-product');
+  const unitSelect = row.querySelector('.purchase-unit');
+
+  productSelect.addEventListener('change', () => {
+    const productId = productSelect.value;
+    const units = purchaseReceiptState.units.filter(unit => unit.product_id === productId);
+    unitSelect.innerHTML = '<option value="">Choisir une unité</option>' + units.map(unit =>
+      '<option value="' + purchaseEscapeHtml(unit.id) + '">' +
+      purchaseEscapeHtml(unit.unit_name) + ' — ×' +
+      purchaseEscapeHtml(unit.conversion_to_base) + '</option>'
+    ).join('');
+    unitSelect.disabled = units.length === 0;
+    const baseUnit = units.find(unit => unit.is_base_unit);
+    if (baseUnit) unitSelect.value = baseUnit.id;
+  });
+
+  row.querySelector('.purchase-remove-line').addEventListener('click', () => {
+    if (container.querySelectorAll('.purchase-line').length <= 1) {
+      $('purchaseReceiptMessage').textContent = 'Un achat doit contenir au moins un article.';
+      return;
+    }
+    row.remove();
+  });
+
+  container.appendChild(row);
+}
+
+async function submitPurchaseReceipt() {
+  const button = $('receivePurchaseBtn');
+  const message = $('purchaseReceiptMessage');
+  const organisationId = window.activeOrganisationId;
+
+  if (!currentUser || !organisationId) {
+    message.textContent = 'Organisation active ou session introuvable.';
+    return;
+  }
+
+  const lines = Array.from(document.querySelectorAll('#purchaseReceiptLines .purchase-line'));
+  const items = [];
+
+  for (const [index, row] of lines.entries()) {
+    const productId = row.querySelector('.purchase-product').value;
+    const unitId = row.querySelector('.purchase-unit').value;
+    const quantity = Number(row.querySelector('.purchase-quantity').value);
+    const unitPrice = Number(row.querySelector('.purchase-unit-price').value);
+    const discount = Number(row.querySelector('.purchase-line-discount').value || 0);
+
+    if (!productId || !unitId || !Number.isFinite(quantity) || quantity <= 0 ||
+        !Number.isFinite(unitPrice) || unitPrice < 0 ||
+        !Number.isFinite(discount) || discount < 0) {
+      message.textContent = 'Veuillez vérifier les champs de l’article ' + (index + 1) + '.';
+      return;
+    }
+
+    items.push({
+      product_id: productId,
+      unit_id: unitId,
+      quantity,
+      unit_purchase_price: unitPrice,
+      discount_amount: discount,
+      lot_number: row.querySelector('.purchase-lot-number').value.trim() || null,
+      manufacture_date: row.querySelector('.purchase-manufacture-date').value || null,
+      expiry_date: row.querySelector('.purchase-expiry-date').value || null
+    });
+  }
+
+  const numberValue = id => {
+    const value = Number($(id).value || 0);
+    return Number.isFinite(value) && value >= 0 ? value : NaN;
+  };
+  const globalDiscount = numberValue('purchaseGlobalDiscount');
+  const transportCost = numberValue('purchaseTransportCost');
+  const additionalCost = numberValue('purchaseAdditionalCost');
+
+  if ([globalDiscount, transportCost, additionalCost].some(value => !Number.isFinite(value))) {
+    message.textContent = 'Les remises et frais doivent être des montants positifs ou nuls.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Enregistrement de l’achat et réception du stock en cours...';
+
+  try {
+    const { data, error } = await supabase.rpc('inventory_create_and_receive_purchase', {
+      p_organisation_id: organisationId,
+      p_supplier_name: $('purchaseSupplier').value.trim() || null,
+      p_invoice_reference: $('purchaseInvoiceReference').value.trim() || null,
+      p_purchase_date: $('purchaseDate').value || null,
+      p_discount_amount: globalDiscount,
+      p_transport_cost: transportCost,
+      p_additional_cost: additionalCost,
+      p_notes: $('purchaseNotes').value.trim() || null,
+      p_items: items
+    });
+    if (error) throw error;
+
+    $('purchaseSupplier').value = '';
+    $('purchaseInvoiceReference').value = '';
+    $('purchaseReceiptForm').hidden = true;
+    message.textContent =
+      'Achat réceptionné avec succès. Référence : ' + data.purchase_id +
+      ' — Total : ' + Number(data.total_amount).toLocaleString('fr-FR') + ' Ar.';
+    await loadInventaire();
+    await loadHistoriqueMouvements();
+  } catch (error) {
+    console.error('Erreur réception achat:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$('loadPurchaseProductsBtn').addEventListener('click', loadPurchaseProductOptions);
+$('addPurchaseLineBtn').addEventListener('click', addPurchaseReceiptLine);
+$('receivePurchaseBtn').addEventListener('click', submitPurchaseReceipt);
+
  async function enregistrerMouvementStock() {
   const button = $('enregistrerMouvementBtn');
   const message = $('mouvementMessage');
