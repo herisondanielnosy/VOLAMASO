@@ -636,6 +636,14 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 }
 
 
+/* VOLAMASO - Tableaux Trésorerie et paiements : cellules séparées */
+#treasuryPanel .treasury-table-wrap { width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid #8795a5; border-radius:7px; margin:10px 0 16px; }
+#treasuryPanel table.treasury-table { width:100%; min-width:760px; border-collapse:collapse; border:1px solid #8795a5; }
+#treasuryPanel table.treasury-table th,#treasuryPanel table.treasury-table td { border:1px solid #8795a5; padding:9px 8px; vertical-align:middle; text-align:left; }
+#treasuryPanel table.treasury-table thead th { background:rgba(127,145,165,.18); font-weight:700; }
+#treasuryPanel table.treasury-table tbody tr:nth-child(even) { background:rgba(127,145,165,.06); }
+#treasuryPanel table.treasury-table td.treasury-number { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+@media(max-width:600px) { #treasuryPanel table.treasury-table th,#treasuryPanel table.treasury-table td { padding:8px 6px; font-size:12px; } }
 /* VOLAMASO - Tableau historique des ventes avec cellules séparées */
 #salesHistoryList .sales-history-table-wrap {
   width: 100%;
@@ -1803,6 +1811,22 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   <p id="salesHistoryMessage" class="message" aria-live="polite"></p>
   <div id="salesHistoryList"><p class="empty">Cliquez sur Actualiser pour afficher les ventes.</p></div>
   <div id="salesHistoryDetail" class="card" hidden></div>
+  <hr>
+  <section id="treasuryPanel">
+    <h4>💰 Trésorerie et paiements clients</h4>
+    <p class="smallnote">Créez vos caisses/comptes, suivez les encaissements et consultez les soldes. Devise initiale prise en charge : MGA.</p>
+    <h5>＋ Créer une caisse ou un compte</h5>
+    <div class="form-group"><label for="treasuryAccountName">Nom du compte</label><input id="treasuryAccountName" type="text" placeholder="Ex. Caisse principale"></div>
+    <div class="form-group"><label for="treasuryAccountType">Type</label><select id="treasuryAccountType"><option value="CASH">Caisse</option><option value="MOBILE_MONEY">Mobile Money</option><option value="BANK">Banque</option><option value="OTHER">Autre</option></select></div>
+    <div class="form-group"><label for="treasuryOpeningBalance">Solde initial (Ar)</label><input id="treasuryOpeningBalance" type="number" min="0" step="0.01" value="0"></div>
+    <button class="secondary" type="button" id="createTreasuryAccountBtn">Créer le compte</button>
+    <p id="treasuryAccountMessage" class="message" aria-live="polite"></p>
+    <h5>📋 Comptes et soldes</h5>
+    <button class="primary" type="button" id="refreshTreasuryBtn">Actualiser les comptes</button>
+    <div id="treasuryAccountsList"><p class="empty">Cliquez sur Actualiser les comptes.</p></div>
+    <h5>📚 Historique des encaissements</h5>
+    <div id="treasuryPaymentsList"><p class="empty">Les paiements seront affichés ici.</p></div>
+  </section>
 </div>
 
 <h3>🔄 Mouvement de stock</h3>
@@ -9920,6 +9944,90 @@ async function loadSalesHistory() {
     button.disabled = false;
   }
 }
+async function loadTreasuryAccounts() {
+  const orgId = window.activeOrganisationId;
+  const host = $('treasuryAccountsList');
+  const paymentHost = $('treasuryPaymentsList');
+  if (!currentUser || !orgId) return;
+  try {
+    const { data: accounts, error } = await supabase.from('cash_accounts')
+      .select('id,account_code,account_name,account_type,currency_code,opening_balance,is_active')
+      .eq('organisation_id', orgId).order('created_at', { ascending: true });
+    if (error) throw error;
+    const { data: movements, error: movementError } = await supabase.from('cash_transactions')
+      .select('cash_account_id,direction,amount').eq('organisation_id', orgId);
+    if (movementError) throw movementError;
+    const balances = {};
+    (movements || []).forEach(row => {
+      balances[row.cash_account_id] = (balances[row.cash_account_id] || 0) +
+        (row.direction === 'IN' ? 1 : -1) * Number(row.amount || 0);
+    });
+    window.volamasoTreasuryAccounts = accounts || [];
+    if (!accounts?.length) {
+      host.innerHTML = '<p class="empty">Aucun compte créé. Créez d’abord une caisse ou un compte.</p>';
+    } else {
+      host.innerHTML = '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Code</th><th>Compte</th><th>Type</th><th>Devise</th><th>Solde initial</th><th>Solde actuel</th><th>Statut</th></tr></thead><tbody>' +
+        accounts.map(a => {
+          const balance = Number(a.opening_balance || 0) + (balances[a.id] || 0);
+          return '<tr><td><strong>' + saleSafe(a.account_code) + '</strong></td><td>' + saleSafe(a.account_name) +
+            '</td><td>' + saleSafe(a.account_type) + '</td><td>' + saleSafe(a.currency_code) +
+            '</td><td class="treasury-number">' + Number(a.opening_balance || 0).toLocaleString('fr-FR') + ' Ar</td>' +
+            '<td class="treasury-number"><strong>' + balance.toLocaleString('fr-FR') + ' Ar</strong></td><td>' +
+            (a.is_active ? 'Actif' : 'Inactif') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    const { data: payments, error: paymentError } = await supabase.from('sale_payments')
+      .select('id,reference_code,sale_id,amount,currency_code,payment_method,received_at,status,external_reference')
+      .eq('organisation_id', orgId).order('received_at', { ascending: false });
+    if (paymentError) throw paymentError;
+    if (!payments?.length) {
+      paymentHost.innerHTML = '<p class="empty">Aucun paiement enregistré.</p>';
+    } else {
+      const saleIds = [...new Set(payments.map(p => p.sale_id))];
+      const { data: salesRows, error: salesError } = await supabase.from('sales')
+        .select('id,reference_code,customer_name').in('id', saleIds);
+      if (salesError) throw salesError;
+      const saleMap = Object.fromEntries((salesRows || []).map(s => [s.id, s]));
+      paymentHost.innerHTML = '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Date</th><th>Référence paiement</th><th>Vente</th><th>Client</th><th>Montant</th><th>Mode</th><th>Statut</th></tr></thead><tbody>' +
+        payments.map(p => {
+          const s = saleMap[p.sale_id] || {};
+          return '<tr><td>' + saleSafe(new Date(p.received_at).toLocaleString('fr-FR')) + '</td><td><strong>' + saleSafe(p.reference_code) +
+            '</strong></td><td>' + saleSafe(s.reference_code || '—') + '</td><td>' + saleSafe(s.customer_name || '—') +
+            '</td><td class="treasury-number">' + Number(p.amount).toLocaleString('fr-FR') + ' ' + saleSafe(p.currency_code) +
+            '</td><td>' + saleSafe(p.payment_method) + '</td><td>' + (p.status === 'LEGACY_UNALLOCATED' ? 'Historique non affecté à une caisse' : saleSafe(p.status)) +
+            '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+  } catch (error) {
+    host.innerHTML = '<p class="message">Erreur : ' + saleSafe(error.message) + '</p>';
+    console.error('Trésorerie:', error);
+  }
+}
+$('createTreasuryAccountBtn').addEventListener('click', async () => {
+  const message = $('treasuryAccountMessage');
+  const button = $('createTreasuryAccountBtn');
+  const orgId = window.activeOrganisationId;
+  if (!orgId) { message.textContent = 'Organisation active introuvable.'; return; }
+  const name = $('treasuryAccountName').value.trim();
+  const opening = Number($('treasuryOpeningBalance').value || 0);
+  if (!name || !Number.isFinite(opening) || opening < 0) { message.textContent = 'Vérifiez le nom et le solde initial.'; return; }
+  button.disabled = true;
+  try {
+    const { data, error } = await supabase.rpc('treasury_create_cash_account', {
+      p_organisation_id: orgId, p_account_name: name, p_account_type: $('treasuryAccountType').value,
+      p_currency_code: 'MGA', p_opening_balance: opening, p_account_code: null
+    });
+    if (error) throw error;
+    $('treasuryAccountName').value = '';
+    $('treasuryOpeningBalance').value = '0';
+    message.textContent = 'Compte créé : ' + data.account_code;
+    await loadTreasuryAccounts();
+  } catch (error) {
+    message.textContent = 'Erreur : ' + error.message;
+  } finally { button.disabled = false; }
+});
+$('refreshTreasuryBtn').addEventListener('click', loadTreasuryAccounts);
+
 async function showSaleHistoryDetail(saleId) {
   const detail = $('salesHistoryDetail');
   const organisationId = window.activeOrganisationId;
@@ -9933,62 +10041,88 @@ async function showSaleHistoryDetail(saleId) {
       .select('product_name,quantity,unit_name_snapshot,conversion_snapshot,quantity_base,unit_price,line_total')
       .eq('sale_id', saleId).eq('organisation_id', organisationId).order('line_index');
     if (itemsError) throw itemsError;
-    const saleMoney = value => Number(value || 0).toLocaleString('fr-FR', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2
-    }) + ' Ar';
+    const { data: payments, error: paymentsError } = await supabase.from('sale_payments')
+      .select('reference_code,amount,currency_code,payment_method,received_at,status,external_reference')
+      .eq('sale_id', saleId).eq('organisation_id', organisationId).order('received_at');
+    if (paymentsError) throw paymentsError;
+    const { data: accounts, error: accountsError } = await supabase.from('cash_accounts')
+      .select('id,account_name,account_type,currency_code').eq('organisation_id', organisationId).eq('is_active', true);
+    if (accountsError) throw accountsError;
+    const saleMoney = value => Number(value || 0).toLocaleString('fr-FR', {minimumFractionDigits:0,maximumFractionDigits:2}) + ' Ar';
     const saleTotal = Number(sale.total_amount || 0);
     const salePaid = Number(sale.amount_paid || 0);
     const saleRemaining = saleTotal - salePaid;
-    const saleDateLabel = new Date(sale.sale_date).toLocaleString('fr-FR');
+    const paymentRows = (payments || []).map(p => '<tr><td>' + saleSafe(new Date(p.received_at).toLocaleString('fr-FR')) +
+      '</td><td><strong>' + saleSafe(p.reference_code) + '</strong></td><td class="sale-number">' + saleMoney(p.amount) +
+      '</td><td>' + saleSafe(p.payment_method) + '</td><td>' +
+      (p.status === 'LEGACY_UNALLOCATED' ? 'Historique non affecté à une caisse' : saleSafe(p.status)) + '</td></tr>').join('');
+    const accountOptions = (accounts || []).map(a => '<option value="' + saleSafe(a.id) + '">' +
+      saleSafe(a.account_name) + ' (' + saleSafe(a.account_type) + ')</option>').join('');
     detail.innerHTML = `
-      <div class="sale-detail-header">
-        <h4>Vente ${saleSafe(sale.reference_code)}</h4>
-        <span class="sale-detail-reference">${saleSafe(sale.reference_code)}</span>
-      </div>
+      <div class="sale-detail-header"><h4>Vente ${saleSafe(sale.reference_code)}</h4><span class="sale-detail-reference">${saleSafe(sale.reference_code)}</span></div>
       <h5>Informations générales</h5>
-      <div class="sale-detail-table-wrap">
-        <table class="sale-detail-table sale-meta-table">
-          <tbody>
-            <tr><th>Référence VOLAMASO</th><td>${saleSafe(sale.reference_code)}</td></tr>
-            <tr><th>Client</th><td>${saleSafe(sale.customer_name || '—')}</td></tr>
-            <tr><th>Date de vente</th><td>${saleSafe(saleDateLabel)}</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <div class="sale-detail-table-wrap"><table class="sale-detail-table sale-meta-table"><tbody>
+        <tr><th>Référence VOLAMASO</th><td>${saleSafe(sale.reference_code)}</td></tr>
+        <tr><th>Client</th><td>${saleSafe(sale.customer_name || '—')}</td></tr>
+        <tr><th>Date de vente</th><td>${saleSafe(new Date(sale.sale_date).toLocaleString('fr-FR'))}</td></tr>
+      </tbody></table></div>
       <h5>Détail des articles</h5>
-      <div class="sale-detail-table-wrap">
-        <table class="sale-detail-table sale-items-table">
-          <thead><tr>
-            <th>Article</th><th>Quantité</th><th>Unité</th><th>Conversion</th>
-            <th>Qté de base</th><th>Prix unitaire</th><th>Total ligne</th>
-          </tr></thead>
-          <tbody>${items.map(item => `
-            <tr>
-              <td>${saleSafe(item.product_name)}</td>
-              <td class="sale-number">${saleSafe(item.quantity)}</td>
-              <td>${saleSafe(item.unit_name_snapshot)}</td>
-              <td class="sale-number">×${saleSafe(item.conversion_snapshot)}</td>
-              <td class="sale-number">${saleSafe(item.quantity_base)}</td>
-              <td class="sale-number">${saleMoney(item.unit_price)}</td>
-              <td class="sale-number"><strong>${saleMoney(item.line_total)}</strong></td>
-            </tr>
-          `).join('')}</tbody>
-        </table>
-      </div>
+      <div class="sale-detail-table-wrap"><table class="sale-detail-table sale-items-table"><thead><tr>
+        <th>Article</th><th>Quantité</th><th>Unité</th><th>Conversion</th><th>Qté de base</th><th>Prix unitaire</th><th>Total ligne</th>
+      </tr></thead><tbody>${items.map(item => `<tr><td>${saleSafe(item.product_name)}</td><td class="sale-number">${saleSafe(item.quantity)}</td>
+        <td>${saleSafe(item.unit_name_snapshot)}</td><td class="sale-number">×${saleSafe(item.conversion_snapshot)}</td>
+        <td class="sale-number">${saleSafe(item.quantity_base)}</td><td class="sale-number">${saleMoney(item.unit_price)}</td>
+        <td class="sale-number"><strong>${saleMoney(item.line_total)}</strong></td></tr>`).join('')}</tbody></table></div>
       <h5>Récapitulatif financier</h5>
-      <div class="sale-detail-table-wrap">
-        <table class="sale-detail-table sale-financial-table">
-          <tbody>
-            <tr><th>Total de la vente</th><td class="sale-number"><strong>${saleMoney(saleTotal)}</strong></td></tr>
-            <tr><th>Montant payé</th><td class="sale-number">${saleMoney(salePaid)}</td></tr>
-            <tr class="sale-balance-row"><th>Reste à payer</th><td class="sale-number"><strong>${saleMoney(saleRemaining)}</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
+      <div class="sale-detail-table-wrap"><table class="sale-detail-table sale-financial-table"><tbody>
+        <tr><th>Total de la vente</th><td class="sale-number"><strong>${saleMoney(saleTotal)}</strong></td></tr>
+        <tr><th>Montant payé</th><td class="sale-number">${saleMoney(salePaid)}</td></tr>
+        <tr class="sale-balance-row"><th>Reste à payer</th><td class="sale-number"><strong>${saleMoney(saleRemaining)}</strong></td></tr>
+      </tbody></table></div>
+      <h5>📚 Historique des paiements</h5>
+      <div class="sale-detail-table-wrap"><table class="sale-detail-table"><thead><tr><th>Date</th><th>Référence</th><th>Montant</th><th>Mode</th><th>Statut</th></tr></thead>
+      <tbody>${paymentRows || '<tr><td colspan="5">Aucun paiement enregistré.</td></tr>'}</tbody></table></div>
+      ${saleRemaining > 0 && accounts?.length ? `
+        <h5>＋ Enregistrer un paiement complémentaire</h5>
+        <div class="form-group"><label>Compte de réception</label><select id="salePaymentAccount"><option value="">Choisir une caisse/un compte</option>${accountOptions}</select></div>
+        <div class="form-group"><label>Montant reçu (Ar)</label><input id="salePaymentAmount" type="number" min="0.01" max="${saleRemaining}" step="0.01" value="${saleRemaining}"></div>
+        <div class="form-group"><label>Mode de paiement</label><select id="salePaymentMethod"><option value="CASH">Espèces</option><option value="MOBILE_MONEY">Mobile Money</option><option value="BANK_TRANSFER">Virement bancaire</option><option value="CARD">Carte</option><option value="OTHER">Autre</option></select></div>
+        <div class="form-group"><label>Référence externe (facultatif)</label><input id="salePaymentExternal" type="text" placeholder="N° transaction MVola, Orange Money..."></div>
+        <div class="form-group"><label>Notes (facultatif)</label><input id="salePaymentNotes" type="text"></div>
+        <button type="button" class="primary" id="submitSalePaymentBtn" data-sale-id="${saleSafe(sale.id)}">Enregistrer le paiement</button>
+        <p id="salePaymentMessage" class="message" aria-live="polite"></p>
+      ` : saleRemaining > 0 ? '<p class="message">Créez d’abord une caisse/un compte dans la section Trésorerie pour enregistrer les prochains paiements.</p>' : '<p class="message">Vente entièrement réglée.</p>'}
       ${sale.notes ? '<h5>Notes</h5><p class="sale-detail-notes">' + saleSafe(sale.notes) + '</p>' : ''}
     `;
     detail.hidden = false;
+    const payButton = $('submitSalePaymentBtn');
+    if (payButton) payButton.addEventListener('click', async () => {
+      const message = $('salePaymentMessage');
+      const accountId = $('salePaymentAccount').value;
+      const amount = Number($('salePaymentAmount').value);
+      if (!accountId || !Number.isFinite(amount) || amount <= 0 || amount > saleRemaining) {
+        message.textContent = 'Choisissez un compte et vérifiez le montant à recevoir.'; return;
+      }
+      payButton.disabled = true;
+      try {
+        const { data, error } = await supabase.rpc('record_sale_payment_v1', {
+          p_organisation_id: organisationId, p_sale_id: sale.id, p_cash_account_id: accountId,
+          p_amount: amount, p_received_at: new Date().toISOString(),
+          p_payment_method: $('salePaymentMethod').value,
+          p_external_reference: $('salePaymentExternal').value.trim() || null,
+          p_notes: $('salePaymentNotes').value.trim() || null
+        });
+        if (error) throw error;
+        message.textContent = 'Paiement enregistré : ' + data.reference_code + ' — Reste : ' +
+          Number(data.remaining_amount).toLocaleString('fr-FR') + ' Ar.';
+        await loadSalesHistory();
+        await loadTreasuryAccounts();
+        await showSaleHistoryDetail(sale.id);
+      } catch (error) {
+        message.textContent = 'Erreur : ' + error.message;
+        payButton.disabled = false;
+      }
+    });
   } catch (error) {
     detail.hidden = false;
     detail.textContent = 'Erreur : ' + error.message;
