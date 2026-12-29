@@ -9646,7 +9646,8 @@ async function prepareSalesForm() {
     $('saleCustomerName').value = '';
     $('saleAmountPaid').value = '0';
     $('saleNotes').value = '';
-    $('saleDate').value = new Date().toLocaleDateString('en-CA');
+    const today = new Date();
+    $('saleDate').value = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
     $('salesForm').hidden = false;
     addSaleLine();
     message.textContent = 'Produits chargés. Ajoutez les articles puis enregistrez la vente.';
