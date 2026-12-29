@@ -1631,6 +1631,42 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   Enregistrer la modification
 </button>
  
+
+<div class="card" id="salesPanel">
+  <h3>🧾 Ventes et sortie automatique de stock</h3>
+  <p class="smallnote">Enregistrez une vente avec plusieurs articles. VOLAMASO vérifie le stock, conserve les unités et conversions, puis crée automatiquement les sorties de stock.</p>
+  <button class="secondary" type="button" id="loadSalesProductsBtn">＋ Préparer une nouvelle vente</button>
+  <p id="salesMessage" class="message" aria-live="polite"></p>
+  <div id="salesForm" hidden>
+    <div class="form-group">
+      <label for="saleCustomerName">Client (facultatif)</label>
+      <input type="text" id="saleCustomerName" placeholder="Nom du client">
+    </div>
+    <div class="form-group">
+      <label for="saleDate">Date de vente</label>
+      <input type="date" id="saleDate">
+    </div>
+    <h4>Articles vendus</h4>
+    <div id="saleLines"></div>
+    <button class="secondary" type="button" id="addSaleLineBtn">＋ Ajouter un article</button>
+    <div class="form-group">
+      <label for="saleAmountPaid">Montant payé immédiatement (Ar)</label>
+      <input type="number" id="saleAmountPaid" min="0" step="0.01" value="0">
+    </div>
+    <div class="form-group">
+      <label for="saleNotes">Notes (facultatif)</label>
+      <input type="text" id="saleNotes" placeholder="Informations complémentaires">
+    </div>
+    <button class="primary full" type="button" id="submitSaleBtn">Enregistrer la vente et sortir le stock</button>
+  </div>
+  <hr>
+  <h4>📚 Historique des ventes</h4>
+  <button class="primary" type="button" id="loadSalesHistoryBtn">🔄 Actualiser l'historique des ventes</button>
+  <p id="salesHistoryMessage" class="message" aria-live="polite"></p>
+  <div id="salesHistoryList"><p class="empty">Cliquez sur Actualiser pour afficher les ventes.</p></div>
+  <div id="salesHistoryDetail" class="card" hidden></div>
+</div>
+
 <h3>🔄 Mouvement de stock</h3>
 
 <div class="form-group">
@@ -9520,6 +9556,266 @@ async function initializeApp() {
 }
   
 initializeApp();
+
+const salesState = { products: [], units: [] };
+const saleSafe = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+})[char]);
+
+function getSaleProduct(productId) {
+  return salesState.products.find(product => product.id === productId);
+}
+function getSaleUnits(productId) {
+  const units = salesState.units.filter(unit => unit.product_id === productId);
+  return units.length ? units : [{ id: '', product_id: productId, unit_name: 'unité', conversion_to_base: 1, is_base_unit: true }];
+}
+function refreshSaleLineUnitPrice(row) {
+  const product = getSaleProduct(row.querySelector('[data-sale-product]').value);
+  const unitId = row.querySelector('[data-sale-unit]').value;
+  const unit = getSaleUnits(product?.id || '').find(item => (item.id || '') === unitId) || getSaleUnits(product?.id || '')[0];
+  if (product && unit) row.querySelector('[data-sale-price]').value =
+    (Number(product.sale_price || 0) * Number(unit.conversion_to_base || 1)).toFixed(2);
+}
+function fillSaleLineUnits(row, preferredUnitId) {
+  const productId = row.querySelector('[data-sale-product]').value;
+  const unitSelect = row.querySelector('[data-sale-unit]');
+  const units = getSaleUnits(productId);
+  const chosen = units.find(unit => unit.id === preferredUnitId) ||
+    units.find(unit => unit.is_base_unit) || units[0];
+  unitSelect.innerHTML = units.map(unit =>
+    '<option value="' + saleSafe(unit.id || '') + '">' +
+    saleSafe(unit.unit_name) + ' (×' + Number(unit.conversion_to_base || 1) + ')</option>'
+  ).join('');
+  if (chosen) unitSelect.value = chosen.id || '';
+  unitSelect.disabled = !productId;
+  refreshSaleLineUnitPrice(row);
+}
+function addSaleLine() {
+  const container = $('saleLines');
+  const row = document.createElement('div');
+  row.className = 'card sale-line';
+  row.innerHTML =
+    '<div class="form-group"><label>Produit</label><select data-sale-product><option value="">Choisir un produit</option>' +
+    salesState.products.map(product => '<option value="' + saleSafe(product.id) + '">' +
+      saleSafe(product.name) + ' — Stock : ' + Number(product.stock_quantity || 0) + '</option>').join('') +
+    '</select></div>' +
+    '<div class="form-group"><label>Unité de vente</label><select data-sale-unit disabled></select></div>' +
+    '<div class="grid2"><div class="form-group"><label>Quantité</label><input data-sale-quantity type="number" min="0.0001" step="0.0001" value="1"></div>' +
+    '<div class="form-group"><label>Prix unitaire (Ar)</label><input data-sale-price type="number" min="0" step="0.01" value="0"></div></div>' +
+    '<button type="button" class="danger" data-remove-sale-line>Retirer cet article</button>';
+  container.appendChild(row);
+}
+async function prepareSalesForm() {
+  const button = $('loadSalesProductsBtn');
+  const message = $('salesMessage');
+  const organisationId = window.activeOrganisationId;
+  if (!currentUser || !organisationId) {
+    message.textContent = 'Organisation active ou session introuvable.';
+    return;
+  }
+  button.disabled = true;
+  message.textContent = 'Vérification des droits et chargement des produits...';
+  try {
+    const [commercial, inventory] = await Promise.all([
+      supabase.rpc('organisation_has_permission', {
+        p_organisation_id: organisationId, p_permission_code: 'commercial.manage'
+      }),
+      supabase.rpc('organisation_has_permission', {
+        p_organisation_id: organisationId, p_permission_code: 'inventory.manage'
+      })
+    ]);
+    if (commercial.error) throw commercial.error;
+    if (inventory.error) throw inventory.error;
+    if (!commercial.data || !inventory.data) {
+      throw new Error('Les permissions commercial.manage et inventory.manage sont requises.');
+    }
+    const [productsResult, unitsResult] = await Promise.all([
+      supabase.from('products')
+        .select('id,name,sale_price,stock_quantity')
+        .eq('organisation_id', organisationId).order('name'),
+      supabase.from('product_units')
+        .select('id,product_id,unit_name,conversion_to_base,is_base_unit,is_sale_unit,is_active')
+        .eq('organisation_id', organisationId).eq('is_active', true).eq('is_sale_unit', true)
+    ]);
+    if (productsResult.error) throw productsResult.error;
+    if (unitsResult.error) throw unitsResult.error;
+    salesState.products = productsResult.data || [];
+    salesState.units = unitsResult.data || [];
+    if (!salesState.products.length) throw new Error('Aucun produit disponible dans cette organisation.');
+    $('saleLines').innerHTML = '';
+    $('saleCustomerName').value = '';
+    $('saleAmountPaid').value = '0';
+    $('saleNotes').value = '';
+    $('saleDate').value = new Date().toLocaleDateString('en-CA');
+    $('salesForm').hidden = false;
+    addSaleLine();
+    message.textContent = 'Produits chargés. Ajoutez les articles puis enregistrez la vente.';
+  } catch (error) {
+    console.error('Préparation vente:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+$('loadSalesProductsBtn').addEventListener('click', prepareSalesForm);
+$('addSaleLineBtn').addEventListener('click', addSaleLine);
+$('saleLines').addEventListener('change', event => {
+  const row = event.target.closest('.sale-line');
+  if (!row) return;
+  if (event.target.matches('[data-sale-product]')) fillSaleLineUnits(row);
+  if (event.target.matches('[data-sale-unit]')) refreshSaleLineUnitPrice(row);
+});
+$('saleLines').addEventListener('click', event => {
+  const button = event.target.closest('[data-remove-sale-line]');
+  if (button) {
+    const rows = $('saleLines').querySelectorAll('.sale-line');
+    if (rows.length <= 1) {
+      $('salesMessage').textContent = 'Une vente doit contenir au moins un article.';
+      return;
+    }
+    button.closest('.sale-line').remove();
+  }
+});
+$('submitSaleBtn').addEventListener('click', async () => {
+  const button = $('submitSaleBtn');
+  const message = $('salesMessage');
+  const organisationId = window.activeOrganisationId;
+  const rows = Array.from($('saleLines').querySelectorAll('.sale-line'));
+  const items = [];
+  for (const row of rows) {
+    const productId = row.querySelector('[data-sale-product]').value;
+    const quantity = Number(row.querySelector('[data-sale-quantity]').value);
+    const unitPrice = Number(row.querySelector('[data-sale-price]').value);
+    const unitId = row.querySelector('[data-sale-unit]').value;
+    if (!productId || !Number.isFinite(quantity) || quantity <= 0 ||
+        !Number.isFinite(unitPrice) || unitPrice < 0) {
+      message.textContent = 'Vérifiez le produit, la quantité et le prix de chaque ligne.';
+      return;
+    }
+    items.push({
+      product_id: productId,
+      unit_id: unitId || null,
+      quantity: quantity,
+      unit_price: unitPrice
+    });
+  }
+  const amountPaid = Number($('saleAmountPaid').value || 0);
+  if (!Number.isFinite(amountPaid) || amountPaid < 0) {
+    message.textContent = 'Le montant payé est invalide.';
+    return;
+  }
+  if (!organisationId) {
+    message.textContent = 'Aucune organisation active.';
+    return;
+  }
+  button.disabled = true;
+  message.textContent = 'Enregistrement de la vente et mise à jour du stock...';
+  try {
+    const dateValue = $('saleDate').value;
+    const saleDate = dateValue ? new Date(dateValue + 'T00:00:00').toISOString() : new Date().toISOString();
+    const { data, error } = await supabase.rpc('create_sale_with_stock_v1', {
+      p_organisation_id: organisationId,
+      p_customer_name: $('saleCustomerName').value.trim() || null,
+      p_sale_date: saleDate,
+      p_amount_paid: amountPaid,
+      p_items: items,
+      p_notes: $('saleNotes').value.trim() || null
+    });
+    if (error) throw error;
+    $('salesForm').hidden = true;
+    message.textContent = 'Vente enregistrée. Référence VOLAMASO : ' + data.reference_code +
+      ' — Total : ' + Number(data.total_amount).toLocaleString('fr-FR') + ' Ar' +
+      ' — Payé : ' + Number(data.amount_paid).toLocaleString('fr-FR') + ' Ar' +
+      ' — Reste : ' + Number(data.remaining_amount).toLocaleString('fr-FR') + ' Ar.';
+    await loadInventaire();
+    await loadHistoriqueMouvements();
+    await loadSalesHistory();
+  } catch (error) {
+    console.error('Erreur vente:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+async function loadSalesHistory() {
+  const button = $('loadSalesHistoryBtn');
+  const message = $('salesHistoryMessage');
+  const list = $('salesHistoryList');
+  const organisationId = window.activeOrganisationId;
+  if (!currentUser || !organisationId) {
+    message.textContent = 'Organisation active ou session introuvable.';
+    return;
+  }
+  button.disabled = true;
+  message.textContent = 'Chargement de l’historique des ventes...';
+  try {
+    const { data, error } = await supabase.from('sales')
+      .select('id,reference_code,customer_name,total_amount,amount_paid,sale_date')
+      .eq('organisation_id', organisationId)
+      .order('sale_date', { ascending: false });
+    if (error) throw error;
+    if (!data?.length) {
+      list.innerHTML = '<p class="empty">Aucune vente enregistrée.</p>';
+      message.textContent = 'Historique actualisé : 0 vente.';
+      return;
+    }
+    list.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Référence VOLAMASO</th><th>Client</th><th>Total</th><th>Payé</th><th>Reste</th><th>Détail</th></tr></thead><tbody>' +
+      data.map(sale => {
+        const total = Number(sale.total_amount || 0);
+        const paid = Number(sale.amount_paid || 0);
+        return '<tr><td>' + saleSafe(new Date(sale.sale_date).toLocaleString('fr-FR')) + '</td>' +
+          '<td><strong>' + saleSafe(sale.reference_code) + '</strong></td>' +
+          '<td>' + saleSafe(sale.customer_name || '—') + '</td>' +
+          '<td>' + total.toLocaleString('fr-FR') + ' Ar</td>' +
+          '<td>' + paid.toLocaleString('fr-FR') + ' Ar</td>' +
+          '<td>' + (total-paid).toLocaleString('fr-FR') + ' Ar</td>' +
+          '<td><button type="button" class="secondary" data-sale-detail="' + saleSafe(sale.id) + '">Voir</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+    message.textContent = 'Historique actualisé : ' + data.length + ' vente(s).';
+  } catch (error) {
+    console.error('Historique ventes:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+async function showSaleHistoryDetail(saleId) {
+  const detail = $('salesHistoryDetail');
+  const organisationId = window.activeOrganisationId;
+  detail.hidden = true;
+  try {
+    const { data: sale, error: saleError } = await supabase.from('sales')
+      .select('id,reference_code,customer_name,total_amount,amount_paid,sale_date,notes')
+      .eq('id', saleId).eq('organisation_id', organisationId).single();
+    if (saleError) throw saleError;
+    const { data: items, error: itemsError } = await supabase.from('sale_items')
+      .select('product_name,quantity,unit_name_snapshot,conversion_snapshot,quantity_base,unit_price,line_total')
+      .eq('sale_id', saleId).eq('organisation_id', organisationId).order('line_index');
+    if (itemsError) throw itemsError;
+    detail.innerHTML = '<h4>Vente ' + saleSafe(sale.reference_code) + '</h4>' +
+      '<p>Client : ' + saleSafe(sale.customer_name || '—') + '</p>' +
+      '<p>Date : ' + saleSafe(new Date(sale.sale_date).toLocaleString('fr-FR')) + '</p>' +
+      '<div class="table-wrap"><table><thead><tr><th>Article</th><th>Quantité</th><th>Unité</th><th>Conversion</th><th>Qté de base</th><th>Prix unitaire</th><th>Total ligne</th></tr></thead><tbody>' +
+      items.map(item => '<tr><td>' + saleSafe(item.product_name) + '</td><td>' + Number(item.quantity) +
+        '</td><td>' + saleSafe(item.unit_name_snapshot) + '</td><td>×' + Number(item.conversion_snapshot) +
+        '</td><td>' + Number(item.quantity_base) + '</td><td>' + Number(item.unit_price).toLocaleString('fr-FR') +
+        ' Ar</td><td>' + Number(item.line_total).toLocaleString('fr-FR') + ' Ar</td></tr>').join('') +
+      '</tbody></table></div><p><strong>Total : ' + Number(sale.total_amount).toLocaleString('fr-FR') +
+      ' Ar — Payé : ' + Number(sale.amount_paid).toLocaleString('fr-FR') +
+      ' Ar — Reste : ' + (Number(sale.total_amount)-Number(sale.amount_paid)).toLocaleString('fr-FR') +
+      ' Ar</strong></p><p>' + saleSafe(sale.notes || '') + '</p>';
+    detail.hidden = false;
+  } catch (error) {
+    detail.hidden = false;
+    detail.textContent = 'Erreur : ' + error.message;
+  }
+}
+$('loadSalesHistoryBtn').addEventListener('click', loadSalesHistory);
+$('salesHistoryList').addEventListener('click', event => {
+  const button = event.target.closest('[data-sale-detail]');
+  if (button) showSaleHistoryDetail(button.dataset.saleDetail);
+});
+
 </script>
  
 <script>
