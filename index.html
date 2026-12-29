@@ -10112,7 +10112,9 @@ async function loadTreasuryMovements() {
   const money = value => Number(value || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
   const dateKey = value => {
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+    if (Number.isNaN(date.getTime())) return '';
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0')].join('-');
   };
   const inDateRange = (value, from, to) => {
     const key = dateKey(value);
@@ -10227,7 +10229,7 @@ $('refreshTreasuryBtn').addEventListener('click', loadTreasuryAccounts);
  'treasuryMovementHistoryFrom','treasuryMovementHistoryTo','treasuryTransferHistorySearch',
  'treasuryTransferHistoryFrom','treasuryTransferHistoryTo'].forEach(id => {
   const control = $(id);
-  if (control) control.addEventListener(control.tagName === 'INPUT' ? 'input' : 'change', () => {
+  if (control) control.addEventListener('change', () => {
     loadTreasuryMovements().catch(error => {
       console.error('Filtres historique trésorerie:', error);
       $('treasuryMovementHistorySummary').textContent = 'Erreur de chargement : ' + error.message;
