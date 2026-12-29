@@ -6962,7 +6962,13 @@ const groups = {};
       exportBalancePdfBtn.style.marginTop = '15px';
       exportBalancePdfBtn.textContent = '📄 Exporter la Balance en PDF';
 
-      exportBalancePdfBtn.addEventListener('click', async () => {\n        try {\n          await requireAccountingExportPermissions(entries);\n        } catch (error) {\n          alert(error.message || 'Exportation non autorisée.');\n          return;\n        }
+      exportBalancePdfBtn.addEventListener('click', async () => {
+        try {
+          await requireAccountingExportPermissions(entries);
+        } catch (error) {
+          alert(error.message || 'Exportation non autorisée.');
+          return;
+        }
         const table = list.querySelector('table');
         if (!table) {
           alert('Aucun tableau à exporter.');
