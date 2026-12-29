@@ -84,6 +84,13 @@ export async function initAccountingFrameworkSettings({ user, organisationId }) 
         <button type="button" class="add" id="frameworkSaveSelectionBtn">Confirmer le référentiel</button>
       </div>
       <hr>
+      <div id="frameworkChartArea">
+        <h3>Plan comptable et compatibilité</h3>
+        <p id="frameworkChartStatus" class="smallnote">Chargement de la compatibilité...</p>
+        <div id="frameworkChartSummary"></div>
+        <div id="frameworkChartMissing" class="table-responsive"></div>
+      </div>
+      <hr>
       <h3>Historique des référentiels</h3>
       <div id="frameworkHistory" class="table-responsive"><p class="empty">Chargement...</p></div>
     `;
@@ -136,13 +143,26 @@ export async function initAccountingFrameworkSettings({ user, organisationId }) 
   }
 
   const history = historyResult.data || [];
-  const current = history[0];
+  const localNow = new Date();
+  const localToday = [
+    localNow.getFullYear(),
+    String(localNow.getMonth() + 1).padStart(2, '0'),
+    String(localNow.getDate()).padStart(2, '0')
+  ].join('-');
+  const current = history.find(item => item.effective_from <= localToday) || null;
+  const nextScheduled = history.find(item => item.effective_from > localToday) || null;
   if (current) {
     const selectedFramework = frameworks.find(f => f.id === current.framework_id);
     $('frameworkCurrentSelection').textContent =
-      'Référentiel actuel : ' + (selectedFramework?.framework_name || current.framework_id) +
+      'Référentiel applicable : ' + (selectedFramework?.framework_name || current.framework_id) +
       ' — version ' + current.framework_version +
-      ' — applicable depuis le ' + current.effective_from;
+      ' — depuis le ' + current.effective_from;
+  } else if (nextScheduled) {
+    const scheduledFramework = frameworks.find(f => f.id === nextScheduled.framework_id);
+    $('frameworkCurrentSelection').textContent =
+      'Aucun référentiel applicable aujourd’hui. Prochain choix : ' +
+      (scheduledFramework?.framework_name || nextScheduled.framework_id) +
+      ' — à partir du ' + nextScheduled.effective_from;
   } else {
     $('frameworkCurrentSelection').textContent =
       'Aucun référentiel sélectionné pour cette organisation. Aucun choix automatique ne sera appliqué.';
@@ -158,6 +178,74 @@ export async function initAccountingFrameworkSettings({ user, organisationId }) 
 
   $('frameworkChoice').innerHTML = '<option value="">— Choisir un référentiel —</option>' +
     usable.map(f => `<option value="${esc(f.id)}" ${f.accountCount === 0 ? 'disabled' : ''}>${esc(f.framework_name)} — ${esc(f.framework_version)} (${f.accountCount} comptes)${f.accountCount === 0 ? ' — catalogue non prêt' : ''}</option>`).join('');
+
+  if (!current) {
+    $('frameworkChartStatus').textContent =
+      'Aucun référentiel n’est encore applicable. Après le choix et sa date d’entrée en vigueur, VOLAMASO comparera le catalogue sélectionné au plan comptable existant, sans modifier les comptes.';
+    $('frameworkChartSummary').innerHTML = '';
+    $('frameworkChartMissing').innerHTML = '';
+  } else {
+    const [chartResult, frameworkAccountsResult] = await Promise.all([
+      supabase.from('accounting_accounts')
+        .select('id,account_code,account_name,account_name_fr,account_name_mg,account_class,normal_balance')
+        .eq('organisation_id', organisationId)
+        .order('account_code'),
+      supabase.from('accounting_framework_accounts')
+        .select('id,account_code,account_name,account_name_fr,account_name_mg,account_class,is_postable')
+        .eq('framework_id', current.framework_id)
+        .eq('framework_version', current.framework_version)
+        .order('account_code')
+    ]);
+    if (chartResult.error) throw chartResult.error;
+    if (frameworkAccountsResult.error) throw frameworkAccountsResult.error;
+
+    const chartAccounts = chartResult.data || [];
+    const frameworkAccounts = frameworkAccountsResult.data || [];
+    const chartByCode = new Map(chartAccounts.map(account => [String(account.account_code), account]));
+    const postableAccounts = frameworkAccounts.filter(account => account.is_postable);
+    const matchedAccounts = postableAccounts.filter(account => chartByCode.has(String(account.account_code)));
+    const missingAccounts = postableAccounts.filter(account => !chartByCode.has(String(account.account_code)));
+    const classMismatches = matchedAccounts.filter(account =>
+      account.account_class != null &&
+      Number(account.account_class) !== Number(chartByCode.get(String(account.account_code)).account_class)
+    );
+
+    $('frameworkChartStatus').textContent =
+      'Comparaison en lecture seule par code de compte. Aucun compte, solde ou historique comptable n’a été modifié.';
+    $('frameworkChartSummary').innerHTML = `
+      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:12px 0">
+        <div class="card"><p>Comptes existants</p><h3>${chartAccounts.length}</h3></div>
+        <div class="card"><p>Comptes utilisables du référentiel</p><h3>${postableAccounts.length}</h3></div>
+        <div class="card"><p>Correspondances exactes</p><h3 class="green">${matchedAccounts.length}</h3></div>
+        <div class="card"><p>Comptes manquants</p><h3 class="${missingAccounts.length ? 'red' : 'green'}">${missingAccounts.length}</h3></div>
+        <div class="card"><p>Classes différentes</p><h3 class="${classMismatches.length ? 'red' : 'green'}">${classMismatches.length}</h3></div>
+      </div>`;
+    if (missingAccounts.length) {
+      $('frameworkChartMissing').innerHTML = `
+        <h4 style="margin:12px 0 8px">Comptes du référentiel absents du plan actuel</h4>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;min-width:560px">
+            <thead><tr>
+              <th style="border:1px solid #8795a5;padding:8px;text-align:left">Code</th>
+              <th style="border:1px solid #8795a5;padding:8px;text-align:left">Intitulé</th>
+              <th style="border:1px solid #8795a5;padding:8px;text-align:left">Classe</th>
+            </tr></thead>
+            <tbody>${missingAccounts.map(account => `<tr>
+              <td style="border:1px solid #8795a5;padding:8px">${esc(account.account_code)}</td>
+              <td style="border:1px solid #8795a5;padding:8px">${esc(account.account_name_fr || account.account_name || '—')}</td>
+              <td style="border:1px solid #8795a5;padding:8px;text-align:center">${esc(account.account_class || '—')}</td>
+            </tr>`).join('')}</tbody>
+          </table>
+        </div>
+        <p class="smallnote">Ces comptes ne seront pas ajoutés automatiquement. Leur nature et leur solde normal devront être confirmés avant toute création.</p>`;
+    } else {
+      $('frameworkChartMissing').innerHTML = '<p class="ok smallnote">Tous les comptes utilisables du référentiel sont déjà présents dans le plan comptable de l’organisation.</p>';
+    }
+    if (classMismatches.length) {
+      $('frameworkChartMissing').insertAdjacentHTML('beforeend',
+        '<p class="err smallnote">Attention : certains codes ont une classe différente dans le plan existant. Ils doivent être examinés avant toute utilisation.</p>');
+    }
+  }
 
   $('frameworkHistory').innerHTML = history.length ? `
     <div style="overflow-x:auto">
