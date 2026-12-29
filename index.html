@@ -6089,6 +6089,28 @@ $('refreshJournalHistoryBtn').addEventListener(
 );
  
 // GRAND LIVRE : affichage des mouvements comptables
+async function requireAccountingExportPermissions(entries) {
+  const organisationIds = [...new Set(
+    (entries || []).map(entry => entry.organisation_id).filter(Boolean)
+  )];
+
+  if (!organisationIds.length) {
+    throw new Error('Organisation comptable introuvable pour vérifier l’export.');
+  }
+
+  for (const organisationId of organisationIds) {
+    const { data, error } = await supabase.rpc(
+      'organisation_can_export_accounting',
+      { p_organisation_id: organisationId }
+    );
+
+    if (error) throw error;
+    if (data !== true) {
+      throw new Error('Permission accounting.export requise pour cette organisation.');
+    }
+  }
+}
+
 async function loadGrandLivre() {
   const button = $('loadGrandLivreBtn');
   const message = $('grandLivreMessage');
@@ -6116,7 +6138,7 @@ async function loadGrandLivre() {
   try {
     let entriesQuery = supabase
       .from('journal_entries')
-      .select('id, entry_date, reference, description, status')
+      .select('id, entry_date, reference, description, status, organisation_id')
       .eq('user_id', currentUser.id)
       .eq('status', 'posted')
       .order('entry_date', { ascending: true });
@@ -6332,7 +6354,7 @@ printGrandLivreBtn.className = 'primary full';
 printGrandLivreBtn.style.margin = '18px 0';
 printGrandLivreBtn.textContent = '🖨️ Imprimer / PDF Grand Livre';
 
-printGrandLivreBtn.addEventListener('click', () => {
+printGrandLivreBtn.addEventListener('click', async () => {\n  try {\n    await requireAccountingExportPermissions(entries);\n  } catch (error) {\n    alert(error.message || 'Exportation non autorisée.');\n    return;\n  }
   const printWindow = window.open('', '_blank');
 
   if (!printWindow) {
@@ -6716,7 +6738,7 @@ async function loadBalance() {
   try {
     let query = supabase
       .from('journal_entries')
-      .select('id, entry_date, status')
+      .select('id, entry_date, status, organisation_id')
       .eq('user_id', currentUser.id)
       .eq('status', 'posted')
       .order('entry_date', { ascending: true });
@@ -6891,7 +6913,7 @@ const groups = {};
       exportBalancePdfBtn.style.marginTop = '15px';
       exportBalancePdfBtn.textContent = '📄 Exporter la Balance en PDF';
 
-      exportBalancePdfBtn.addEventListener('click', () => {
+      exportBalancePdfBtn.addEventListener('click', async () => {\n        try {\n          await requireAccountingExportPermissions(entries);\n        } catch (error) {\n          alert(error.message || 'Exportation non autorisée.');\n          return;\n        }
         const table = list.querySelector('table');
         if (!table) {
           alert('Aucun tableau à exporter.');
