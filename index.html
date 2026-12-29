@@ -648,6 +648,14 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 #treasuryPanel .treasury-history-tools input,#treasuryPanel .treasury-history-tools select { width:100%; min-width:0; box-sizing:border-box; }
 #treasuryPanel .treasury-history-tools label { display:block; margin-bottom:5px; font-size:13px; }
 #treasuryPanel .treasury-history-summary { padding:9px 11px; border:1px solid #8795a5; border-radius:7px; margin:8px 0; font-size:13px; }
+#treasuryPanel .treasury-operation-detail { min-width:190px; }
+#treasuryPanel .treasury-operation-detail summary { cursor:pointer; font-weight:600; color:var(--primary-color,#17365d); }
+#treasuryPanel .treasury-detail-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px; padding:10px; margin-top:7px; border:1px solid #9aa7b5; border-radius:7px; background:rgba(127,127,127,.06); }
+#treasuryPanel .treasury-detail-grid > div { min-width:0; overflow-wrap:anywhere; padding:6px; border:1px solid #b7c0ca; border-radius:5px; }
+#treasuryPanel .treasury-detail-grid code { overflow-wrap:anywhere; font-size:11px; }
+#treasuryPanel .treasury-linked-legs { margin-top:9px; padding:8px; border:1px solid #9aa7b5; border-radius:6px; }
+#treasuryPanel .treasury-linked-legs > div { padding:7px 3px; border-bottom:1px solid #b7c0ca; }
+#treasuryPanel .treasury-linked-legs > div:last-child { border-bottom:0; }
 @media(max-width:600px) { #treasuryPanel table.treasury-table th,#treasuryPanel table.treasury-table td { padding:8px 6px; font-size:12px; } #treasuryPanel .treasury-history-tools { grid-template-columns:repeat(2,minmax(0,1fr)); } #treasuryPanel .treasury-history-tools .form-group:first-child { grid-column:1/-1; } }
 /* VOLAMASO - Tableau historique des ventes avec cellules séparées */
 #salesHistoryList .sales-history-table-wrap {
@@ -10110,6 +10118,7 @@ async function loadTreasuryMovements() {
   const accounts = window.volamasoTreasuryAccounts || [];
   const accountMap = Object.fromEntries(accounts.map(a => [a.id, a]));
   const money = value => Number(value || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  const dateTime = value => value ? new Date(value).toLocaleString('fr-FR') : '—';
   const dateKey = value => {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
@@ -10121,9 +10130,27 @@ async function loadTreasuryMovements() {
     return (!from || key >= from) && (!to || key <= to);
   };
   const { data: rows, error } = await supabase.from('cash_transactions')
-    .select('id,reference_code,cash_account_id,direction,amount,currency_code,transaction_type,source_type,source_id,transaction_at,description')
+    .select('id,reference_code,cash_account_id,direction,amount,currency_code,transaction_type,source_type,source_id,transaction_at,description,created_by,created_at')
     .eq('organisation_id', orgId).order('transaction_at', { ascending: false }).limit(250);
   if (error) throw error;
+
+  const { data: transfers, error: transferError } = await supabase.from('treasury_transfers')
+    .select('id,reference_code,from_account_id,to_account_id,amount,currency_code,transferred_at,description,created_by,created_at')
+    .eq('organisation_id', orgId).order('transferred_at', { ascending: false }).limit(250);
+  if (transferError) throw transferError;
+
+  const actorIds = [...new Set([...(rows || []).map(r => r.created_by), ...(transfers || []).map(t => t.created_by)].filter(Boolean))];
+  const actorMap = {};
+  if (actorIds.length) {
+    const { data: profiles, error: profileError } = await supabase.from('profiles')
+      .select('id,full_name').in('id', actorIds);
+    if (!profileError) (profiles || []).forEach(p => { actorMap[p.id] = p.full_name; });
+  }
+  const actorLabel = id => actorMap[id] || (id ? 'Utilisateur (' + id.slice(0, 8) + '…)' : 'Non renseigné');
+  const accountLabel = id => {
+    const a = accountMap[id] || {};
+    return (a.account_name || 'Compte') + (a.account_code ? ' (' + a.account_code + ')' : '');
+  };
 
   const accountFilter = $('treasuryMovementHistoryAccount');
   if (accountFilter) {
@@ -10153,28 +10180,36 @@ async function loadTreasuryMovements() {
     ' chargé(s) — Entrées : ' + money(incoming) + ' MGA — Sorties : ' + money(outgoing) +
     ' MGA — Solde net de la sélection : ' + money(incoming - outgoing) + ' MGA.';
   movementHost.innerHTML = filteredRows.length
-    ? '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Date</th><th>Référence</th><th>Compte</th><th>Opération</th><th>Montant</th><th>Motif</th></tr></thead><tbody>' +
+    ? '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Date opération</th><th>Référence</th><th>Compte</th><th>Opération</th><th>Montant</th><th>Motif</th><th>Détail / traçabilité</th></tr></thead><tbody>' +
       filteredRows.map(row => {
-        const account = accountMap[row.cash_account_id] || {};
         const label = row.transaction_type === 'DEPOSIT' ? 'Dépôt' :
           row.transaction_type === 'WITHDRAWAL' ? 'Retrait' :
           row.transaction_type === 'SALE_PAYMENT' ? 'Paiement client' :
           row.transaction_type === 'TRANSFER_IN' ? 'Transfert reçu' :
           row.transaction_type === 'TRANSFER_OUT' ? 'Transfert envoyé' : row.transaction_type;
-        return '<tr><td>' + saleSafe(new Date(row.transaction_at).toLocaleString('fr-FR')) +
+        const linkedTransfer = row.source_type === 'TREASURY_TRANSFER'
+          ? (transfers || []).find(t => t.id === row.source_id) : null;
+        const detail = '<details class="treasury-operation-detail"><summary>Voir le détail</summary><div class="treasury-detail-grid">' +
+          '<div><strong>ID opération</strong><br><code>' + saleSafe(row.id) + '</code></div>' +
+          '<div><strong>Référence immuable</strong><br>' + saleSafe(row.reference_code) + '</div>' +
+          '<div><strong>Date opération</strong><br>' + saleSafe(dateTime(row.transaction_at)) + '</div>' +
+          '<div><strong>Enregistré le</strong><br>' + saleSafe(dateTime(row.created_at)) + '</div>' +
+          '<div><strong>Enregistré par</strong><br>' + saleSafe(actorLabel(row.created_by)) + '</div>' +
+          '<div><strong>Direction</strong><br>' + (row.direction === 'IN' ? 'Entrée' : 'Sortie') + '</div>' +
+          '<div><strong>Source</strong><br>' + saleSafe(row.source_type || 'Opération manuelle') + '</div>' +
+          (row.source_id ? '<div><strong>ID source</strong><br><code>' + saleSafe(row.source_id) + '</code></div>' : '') +
+          (linkedTransfer ? '<div><strong>Transfert lié</strong><br>' + saleSafe(linkedTransfer.reference_code) + '</div>' : '') +
+          '</div></details>';
+        return '<tr><td>' + saleSafe(dateTime(row.transaction_at)) +
           '</td><td><strong>' + saleSafe(row.reference_code) + '</strong></td><td>' +
-          saleSafe(account.account_name || 'Compte') + '<br><small>' + saleSafe(account.account_code || '') + '</small></td><td>' +
+          saleSafe(accountLabel(row.cash_account_id)) + '</td><td>' +
           saleSafe(label) + (row.direction === 'IN' ? ' (Entrée)' : ' (Sortie)') +
           '</td><td class="treasury-number">' + (row.direction === 'IN' ? '+' : '−') +
           money(row.amount) + ' ' + saleSafe(row.currency_code) +
-          '</td><td>' + saleSafe(row.description || '—') + '</td></tr>';
+          '</td><td>' + saleSafe(row.description || '—') + '</td><td>' + detail + '</td></tr>';
       }).join('') + '</tbody></table></div>'
     : '<p class="empty">Aucun mouvement ne correspond aux filtres sélectionnés.</p>';
 
-  const { data: transfers, error: transferError } = await supabase.from('treasury_transfers')
-    .select('id,reference_code,from_account_id,to_account_id,amount,currency_code,transferred_at,description')
-    .eq('organisation_id', orgId).order('transferred_at', { ascending: false }).limit(250);
-  if (transferError) throw transferError;
   const transferSearch = ($('treasuryTransferHistorySearch')?.value || '').trim().toLocaleLowerCase('fr-FR');
   const transferFrom = $('treasuryTransferHistoryFrom')?.value || '';
   const transferTo = $('treasuryTransferHistoryTo')?.value || '';
@@ -10189,18 +10224,44 @@ async function loadTreasuryMovements() {
   $('treasuryTransferHistorySummary').textContent =
     filteredTransfers.length + ' transfert(s) affiché(s) sur ' + (transfers || []).length +
     ' chargé(s) — Montant total transféré : ' + money(transferTotal) + ' MGA.';
+  const transferIds = filteredTransfers.map(t => t.id);
+  let transferLegs = [];
+  if (transferIds.length) {
+    const { data, error } = await supabase.from('cash_transactions')
+      .select('id,reference_code,cash_account_id,direction,amount,currency_code,transaction_at,created_by,created_at,source_id')
+      .eq('organisation_id', orgId).eq('source_type', 'TREASURY_TRANSFER').in('source_id', transferIds)
+      .order('transaction_at', { ascending: true });
+    if (error) throw error;
+    transferLegs = data || [];
+  }
   transferHost.innerHTML = filteredTransfers.length
-    ? '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Date</th><th>Référence transfert</th><th>Source</th><th>Destination</th><th>Montant</th><th>Motif</th></tr></thead><tbody>' +
-      filteredTransfers.map(row => '<tr><td>' + saleSafe(new Date(row.transferred_at).toLocaleString('fr-FR')) +
-        '</td><td><strong>' + saleSafe(row.reference_code) + '</strong></td><td>' +
-        saleSafe(accountMap[row.from_account_id]?.account_name || 'Compte') + '</td><td>' +
-        saleSafe(accountMap[row.to_account_id]?.account_name || 'Compte') + '</td><td class="treasury-number">' +
-        money(row.amount) + ' ' + saleSafe(row.currency_code) +
-        '</td><td>' + saleSafe(row.description || '—') + '</td></tr>').join('') +
-      '</tbody></table></div>'
+    ? '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Date transfert</th><th>Référence</th><th>Compte source</th><th>Compte destinataire</th><th>Montant</th><th>Motif</th><th>Détail / mouvements liés</th></tr></thead><tbody>' +
+      filteredTransfers.map(row => {
+        const legs = transferLegs.filter(leg => leg.source_id === row.id);
+        const legsHtml = legs.length ? '<div class="treasury-linked-legs">' + legs.map(leg =>
+          '<div><strong>' + saleSafe(leg.reference_code) + '</strong> — ' +
+          saleSafe(accountLabel(leg.cash_account_id)) + ' — ' +
+          (leg.direction === 'IN' ? 'Entrée' : 'Sortie') + ' : ' +
+          money(leg.amount) + ' ' + saleSafe(leg.currency_code) +
+          ' <small>(' + saleSafe(dateTime(leg.transaction_at)) + ')</small></div>'
+        ).join('') + '</div>' : '<p class="smallnote">Aucun mouvement lié trouvé.</p>';
+        const detail = '<details class="treasury-operation-detail"><summary>Voir le détail</summary><div class="treasury-detail-grid">' +
+          '<div><strong>ID transfert</strong><br><code>' + saleSafe(row.id) + '</code></div>' +
+          '<div><strong>Référence immuable</strong><br>' + saleSafe(row.reference_code) + '</div>' +
+          '<div><strong>Date transfert</strong><br>' + saleSafe(dateTime(row.transferred_at)) + '</div>' +
+          '<div><strong>Enregistré le</strong><br>' + saleSafe(dateTime(row.created_at)) + '</div>' +
+          '<div><strong>Enregistré par</strong><br>' + saleSafe(actorLabel(row.created_by)) + '</div>' +
+          '<div><strong>Mouvements équilibrés liés</strong><br>' + legs.length + ' / 2</div>' +
+          '</div>' + legsHtml + '</details>';
+        return '<tr><td>' + saleSafe(dateTime(row.transferred_at)) +
+          '</td><td><strong>' + saleSafe(row.reference_code) + '</strong></td><td>' +
+          saleSafe(accountLabel(row.from_account_id)) + '</td><td>' +
+          saleSafe(accountLabel(row.to_account_id)) + '</td><td class="treasury-number">' +
+          money(row.amount) + ' ' + saleSafe(row.currency_code) +
+          '</td><td>' + saleSafe(row.description || '—') + '</td><td>' + detail + '</td></tr>';
+      }).join('') + '</tbody></table></div>'
     : '<p class="empty">Aucun transfert ne correspond aux filtres sélectionnés.</p>';
 }
-
 $('createTreasuryAccountBtn').addEventListener('click', async () => {
   const message = $('treasuryAccountMessage');
   const button = $('createTreasuryAccountBtn');
