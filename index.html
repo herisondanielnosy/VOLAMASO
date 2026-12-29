@@ -549,6 +549,92 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
   }
 }
  
+
+/* VOLAMASO - Présentation détaillée et séparée des ventes */
+#salesHistoryDetail .sale-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+#salesHistoryDetail .sale-detail-header h4 {
+  margin: 0;
+}
+#salesHistoryDetail .sale-detail-reference {
+  display: inline-block;
+  padding: 6px 10px;
+  border: 1px solid #8aa6c1;
+  border-radius: 6px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#salesHistoryDetail h5 {
+  margin: 18px 0 8px;
+}
+#salesHistoryDetail .sale-detail-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 0 0 12px;
+  border-radius: 6px;
+}
+#salesHistoryDetail table.sale-detail-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #8b98a8;
+  background: transparent;
+}
+#salesHistoryDetail table.sale-detail-table th,
+#salesHistoryDetail table.sale-detail-table td {
+  border: 1px solid #8b98a8;
+  padding: 10px 9px;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+#salesHistoryDetail table.sale-detail-table thead th {
+  font-weight: 700;
+  background: rgba(127, 145, 165, 0.18);
+}
+#salesHistoryDetail table.sale-detail-table tbody th {
+  width: 38%;
+  font-weight: 700;
+  background: rgba(127, 145, 165, 0.10);
+}
+#salesHistoryDetail table.sale-items-table {
+  min-width: 760px;
+}
+#salesHistoryDetail table.sale-financial-table {
+  max-width: 560px;
+}
+#salesHistoryDetail .sale-number {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#salesHistoryDetail .sale-balance-row th,
+#salesHistoryDetail .sale-balance-row td {
+  font-weight: 700;
+  border-top: 2px solid #66788a !important;
+}
+#salesHistoryDetail .sale-detail-notes {
+  padding: 10px;
+  border: 1px solid #8b98a8;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  #salesHistoryDetail table.sale-detail-table th,
+  #salesHistoryDetail table.sale-detail-table td {
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+  #salesHistoryDetail table.sale-meta-table tbody th {
+    width: 42%;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -9795,18 +9881,61 @@ async function showSaleHistoryDetail(saleId) {
       .select('product_name,quantity,unit_name_snapshot,conversion_snapshot,quantity_base,unit_price,line_total')
       .eq('sale_id', saleId).eq('organisation_id', organisationId).order('line_index');
     if (itemsError) throw itemsError;
-    detail.innerHTML = '<h4>Vente ' + saleSafe(sale.reference_code) + '</h4>' +
-      '<p>Client : ' + saleSafe(sale.customer_name || '—') + '</p>' +
-      '<p>Date : ' + saleSafe(new Date(sale.sale_date).toLocaleString('fr-FR')) + '</p>' +
-      '<div class="table-wrap"><table><thead><tr><th>Article</th><th>Quantité</th><th>Unité</th><th>Conversion</th><th>Qté de base</th><th>Prix unitaire</th><th>Total ligne</th></tr></thead><tbody>' +
-      items.map(item => '<tr><td>' + saleSafe(item.product_name) + '</td><td>' + Number(item.quantity) +
-        '</td><td>' + saleSafe(item.unit_name_snapshot) + '</td><td>×' + Number(item.conversion_snapshot) +
-        '</td><td>' + Number(item.quantity_base) + '</td><td>' + Number(item.unit_price).toLocaleString('fr-FR') +
-        ' Ar</td><td>' + Number(item.line_total).toLocaleString('fr-FR') + ' Ar</td></tr>').join('') +
-      '</tbody></table></div><p><strong>Total : ' + Number(sale.total_amount).toLocaleString('fr-FR') +
-      ' Ar — Payé : ' + Number(sale.amount_paid).toLocaleString('fr-FR') +
-      ' Ar — Reste : ' + (Number(sale.total_amount)-Number(sale.amount_paid)).toLocaleString('fr-FR') +
-      ' Ar</strong></p><p>' + saleSafe(sale.notes || '') + '</p>';
+    const saleMoney = value => Number(value || 0).toLocaleString('fr-FR', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
+    }) + ' Ar';
+    const saleTotal = Number(sale.total_amount || 0);
+    const salePaid = Number(sale.amount_paid || 0);
+    const saleRemaining = saleTotal - salePaid;
+    const saleDateLabel = new Date(sale.sale_date).toLocaleString('fr-FR');
+    detail.innerHTML = `
+      <div class="sale-detail-header">
+        <h4>Vente ${saleSafe(sale.reference_code)}</h4>
+        <span class="sale-detail-reference">${saleSafe(sale.reference_code)}</span>
+      </div>
+      <h5>Informations générales</h5>
+      <div class="sale-detail-table-wrap">
+        <table class="sale-detail-table sale-meta-table">
+          <tbody>
+            <tr><th>Référence VOLAMASO</th><td>${saleSafe(sale.reference_code)}</td></tr>
+            <tr><th>Client</th><td>${saleSafe(sale.customer_name || '—')}</td></tr>
+            <tr><th>Date de vente</th><td>${saleSafe(saleDateLabel)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h5>Détail des articles</h5>
+      <div class="sale-detail-table-wrap">
+        <table class="sale-detail-table sale-items-table">
+          <thead><tr>
+            <th>Article</th><th>Quantité</th><th>Unité</th><th>Conversion</th>
+            <th>Qté de base</th><th>Prix unitaire</th><th>Total ligne</th>
+          </tr></thead>
+          <tbody>${items.map(item => `
+            <tr>
+              <td>${saleSafe(item.product_name)}</td>
+              <td class="sale-number">${saleSafe(item.quantity)}</td>
+              <td>${saleSafe(item.unit_name_snapshot)}</td>
+              <td class="sale-number">×${saleSafe(item.conversion_snapshot)}</td>
+              <td class="sale-number">${saleSafe(item.quantity_base)}</td>
+              <td class="sale-number">${saleMoney(item.unit_price)}</td>
+              <td class="sale-number"><strong>${saleMoney(item.line_total)}</strong></td>
+            </tr>
+          `).join('')}</tbody>
+        </table>
+      </div>
+      <h5>Récapitulatif financier</h5>
+      <div class="sale-detail-table-wrap">
+        <table class="sale-detail-table sale-financial-table">
+          <tbody>
+            <tr><th>Total de la vente</th><td class="sale-number"><strong>${saleMoney(saleTotal)}</strong></td></tr>
+            <tr><th>Montant payé</th><td class="sale-number">${saleMoney(salePaid)}</td></tr>
+            <tr class="sale-balance-row"><th>Reste à payer</th><td class="sale-number"><strong>${saleMoney(saleRemaining)}</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      ${sale.notes ? '<h5>Notes</h5><p class="sale-detail-notes">' + saleSafe(sale.notes) + '</p>' : ''}
+    `;
     detail.hidden = false;
   } catch (error) {
     detail.hidden = false;
