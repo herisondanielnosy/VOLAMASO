@@ -1545,14 +1545,10 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
       <label for="purchaseGlobalDiscount">Remise globale (Ar)</label>
       <input type="number" id="purchaseGlobalDiscount" min="0" step="0.01" value="0">
     </div>
-    <div class="form-group">
-      <label for="purchaseTransportCost">Frais de transport (Ar)</label>
-      <input type="number" id="purchaseTransportCost" min="0" step="0.01" value="0">
-    </div>
-    <div class="form-group">
-      <label for="purchaseAdditionalCost">Autres frais (Ar)</label>
-      <input type="number" id="purchaseAdditionalCost" min="0" step="0.01" value="0">
-    </div>
+    <h4>Frais, taxes et coûts d’acquisition</h4>
+    <p class="smallnote">Classez chaque frais séparément. Seuls les coûts capitalisables augmentent la valeur du stock. La TVA récupérable et les charges de période restent hors du coût de stock.</p>
+    <div id="purchaseCostLines"></div>
+    <button class="secondary" type="button" id="addPurchaseCostBtn">＋ Ajouter un frais ou une taxe</button>
     <div class="form-group">
       <label for="purchaseNotes">Notes</label>
       <textarea id="purchaseNotes" rows="2" placeholder="Notes facultatives"></textarea>
@@ -8367,8 +8363,8 @@ async function loadPurchaseProductOptions() {
     $('purchaseReceiptLines').innerHTML = '';
     $('purchaseDate').value = localDate();
     $('purchaseGlobalDiscount').value = '0';
-    $('purchaseTransportCost').value = '0';
-    $('purchaseAdditionalCost').value = '0';
+    $('purchaseCostLines').innerHTML = '';
+    addPurchaseCostLine({ description: 'Frais de transport', category: 'DIRECT', treatment: 'CAPITALIZE', allocation_method: 'PROPORTIONAL_NET', amount: '0' });
     $('purchaseNotes').value = '';
     addPurchaseReceiptLine();
     form.hidden = false;
@@ -8462,6 +8458,77 @@ function addPurchaseReceiptLine() {
   container.appendChild(row);
 }
 
+
+function addPurchaseCostLine(defaults = {}) {
+  const container = $('purchaseCostLines');
+  const row = document.createElement('div');
+  row.className = 'card purchase-cost-line';
+  row.style.marginBottom = '10px';
+  row.innerHTML = `
+    <div class="form-group">
+      <label>Description du frais / taxe</label>
+      <input class="purchase-cost-description" type="text" placeholder="Ex. Transport, manutention, douane, TVA..." value="${purchaseEscapeHtml(defaults.description || '')}">
+    </div>
+    <div class="form-group">
+      <label>Catégorie</label>
+      <select class="purchase-cost-category">
+        <option value="DIRECT">Frais direct</option>
+        <option value="INDIRECT">Frais indirect</option>
+        <option value="TAX">Taxe</option>
+        <option value="OTHER">Autre</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Traitement</label>
+      <select class="purchase-cost-treatment">
+        <option value="CAPITALIZE">Incorporer au coût d’acquisition</option>
+        <option value="PERIOD_EXPENSE">Charge de période</option>
+        <option value="RECOVERABLE_TAX">TVA récupérable</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Montant (Ar)</label>
+      <input class="purchase-cost-amount" type="number" min="0" step="0.01" value="${purchaseEscapeHtml(defaults.amount ?? '0')}">
+    </div>
+    <div class="form-group">
+      <label>Méthode de répartition</label>
+      <select class="purchase-cost-allocation">
+        <option value="PROPORTIONAL_NET">Au prorata du montant net des articles</option>
+        <option value="QUANTITY">Au prorata des quantités de base</option>
+        <option value="DIRECT_LINE">Sur un article précis</option>
+        <option value="NONE">Aucune répartition (hors stock)</option>
+      </select>
+    </div>
+    <div class="form-group purchase-cost-target-wrap" hidden>
+      <label>Numéro de ligne article (1, 2, 3...)</label>
+      <input class="purchase-cost-target" type="number" min="1" step="1" value="1">
+    </div>
+    <div class="form-group">
+      <label>Précisions (facultatif)</label>
+      <input class="purchase-cost-notes" type="text" placeholder="Référence ou justification">
+    </div>
+    <button class="danger purchase-cost-remove" type="button">Supprimer ce frais</button>
+  `;
+  const treatment = row.querySelector('.purchase-cost-treatment');
+  const allocation = row.querySelector('.purchase-cost-allocation');
+  const targetWrap = row.querySelector('.purchase-cost-target-wrap');
+  function syncCostControls() {
+    const capitalized = treatment.value === 'CAPITALIZE';
+    allocation.disabled = !capitalized;
+    if (!capitalized) allocation.value = 'NONE';
+    else if (allocation.value === 'NONE') allocation.value = 'PROPORTIONAL_NET';
+    targetWrap.hidden = !capitalized || allocation.value !== 'DIRECT_LINE';
+  }
+  treatment.addEventListener('change', syncCostControls);
+  allocation.addEventListener('change', syncCostControls);
+  row.querySelector('.purchase-cost-remove').addEventListener('click', () => row.remove());
+  container.appendChild(row);
+  if (defaults.category) row.querySelector('.purchase-cost-category').value = defaults.category;
+  if (defaults.treatment) treatment.value = defaults.treatment;
+  if (defaults.allocation_method) allocation.value = defaults.allocation_method;
+  syncCostControls();
+}
+
 async function submitPurchaseReceipt() {
   const button = $('receivePurchaseBtn');
   const message = $('purchaseReceiptMessage');
@@ -8501,33 +8568,47 @@ async function submitPurchaseReceipt() {
     });
   }
 
-  const numberValue = id => {
-    const value = Number($(id).value || 0);
-    return Number.isFinite(value) && value >= 0 ? value : NaN;
-  };
-  const globalDiscount = numberValue('purchaseGlobalDiscount');
-  const transportCost = numberValue('purchaseTransportCost');
-  const additionalCost = numberValue('purchaseAdditionalCost');
-
-  if ([globalDiscount, transportCost, additionalCost].some(value => !Number.isFinite(value))) {
-    message.textContent = 'Les remises et frais doivent être des montants positifs ou nuls.';
+  const globalDiscount = Number($('purchaseGlobalDiscount').value || 0);
+  if (!Number.isFinite(globalDiscount) || globalDiscount < 0) {
+    message.textContent = 'La remise globale doit être positive ou nulle.';
     return;
+  }
+  const costs = [];
+  for (const [index, row] of Array.from(document.querySelectorAll('#purchaseCostLines .purchase-cost-line')).entries()) {
+    const amount = Number(row.querySelector('.purchase-cost-amount').value || 0);
+    const treatment = row.querySelector('.purchase-cost-treatment').value;
+    const allocation = row.querySelector('.purchase-cost-allocation').value;
+    const target = Number(row.querySelector('.purchase-cost-target').value || 0);
+    const description = row.querySelector('.purchase-cost-description').value.trim();
+    if (!description || !Number.isFinite(amount) || amount < 0 ||
+        (treatment === 'CAPITALIZE' && allocation === 'DIRECT_LINE' && (!Number.isInteger(target) || target < 1 || target > items.length))) {
+      message.textContent = 'Veuillez vérifier la description, le montant et la ligne cible du frais ' + (index + 1) + '.';
+      return;
+    }
+    costs.push({
+      description,
+      category: row.querySelector('.purchase-cost-category').value,
+      treatment,
+      amount,
+      allocation_method: treatment === 'CAPITALIZE' ? allocation : 'NONE',
+      purchase_item_index: treatment === 'CAPITALIZE' && allocation === 'DIRECT_LINE' ? target : null,
+      notes: row.querySelector('.purchase-cost-notes').value.trim() || null
+    });
   }
 
   button.disabled = true;
   message.textContent = 'Enregistrement de l’achat et réception du stock en cours...';
 
   try {
-    const { data, error } = await supabase.rpc('inventory_create_and_receive_purchase', {
+    const { data, error } = await supabase.rpc('inventory_create_and_receive_purchase_v2', {
       p_organisation_id: organisationId,
       p_supplier_name: $('purchaseSupplier').value.trim() || null,
       p_invoice_reference: $('purchaseInvoiceReference').value.trim() || null,
       p_purchase_date: $('purchaseDate').value || null,
       p_discount_amount: globalDiscount,
-      p_transport_cost: transportCost,
-      p_additional_cost: additionalCost,
       p_notes: $('purchaseNotes').value.trim() || null,
-      p_items: items
+      p_items: items,
+      p_costs: costs
     });
     if (error) throw error;
 
@@ -8536,7 +8617,10 @@ async function submitPurchaseReceipt() {
     $('purchaseReceiptForm').hidden = true;
     message.textContent =
       'Achat réceptionné avec succès. Référence : ' + data.purchase_id +
-      ' — Total : ' + Number(data.total_amount).toLocaleString('fr-FR') + ' Ar.';
+      ' — Total : ' + Number(data.total_amount).toLocaleString('fr-FR') + ' Ar. ' +
+      '(Coûts stock : ' + Number(data.capitalized_cost_total || 0).toLocaleString('fr-FR') + ' Ar ; charges : ' +
+      Number(data.period_expense_total || 0).toLocaleString('fr-FR') + ' Ar ; taxes récupérables : ' +
+      Number(data.recoverable_tax_total || 0).toLocaleString('fr-FR') + ' Ar).';
     await loadInventaire();
     await loadHistoriqueMouvements();
   } catch (error) {
@@ -8549,6 +8633,7 @@ async function submitPurchaseReceipt() {
 
 $('loadPurchaseProductsBtn').addEventListener('click', loadPurchaseProductOptions);
 $('addPurchaseLineBtn').addEventListener('click', addPurchaseReceiptLine);
+$('addPurchaseCostBtn').addEventListener('click', () => addPurchaseCostLine());
 $('receivePurchaseBtn').addEventListener('click', submitPurchaseReceipt);
 
 const purchaseHistoryState = { rows: [] };
@@ -8584,7 +8669,7 @@ async function loadPurchaseHistory() {
 
     let query = supabase
       .from('purchase_entries')
-      .select('id,supplier_name,invoice_reference,purchase_date,subtotal,discount_amount,transport_cost,additional_cost,total_amount,status,notes,posted_at,created_at')
+      .select('id,supplier_name,invoice_reference,purchase_date,subtotal,discount_amount,transport_cost,additional_cost,total_amount,capitalized_cost_total,period_expense_total,recoverable_tax_total,status,notes,posted_at,created_at')
       .eq('organisation_id', organisationId)
       .order('purchase_date', { ascending: false })
       .order('created_at', { ascending: false })
@@ -8665,6 +8750,21 @@ async function showPurchaseHistoryDetail(purchaseId) {
 
     if (error) throw error;
 
+    const { data: costs, error: costsError } = await supabase
+      .from('purchase_costs')
+      .select('id,description,category,treatment,allocation_method,amount,notes')
+      .eq('purchase_id', purchaseId)
+      .eq('organisation_id', organisationId)
+      .order('created_at', { ascending: true });
+    if (costsError) throw costsError;
+
+    const { data: allocations, error: allocationsError } = await supabase
+      .from('purchase_item_cost_allocations')
+      .select('purchase_cost_id,purchase_item_id,allocation_amount')
+      .eq('purchase_id', purchaseId)
+      .eq('organisation_id', organisationId);
+    if (allocationsError) throw allocationsError;
+
     const money = value => Number(value || 0).toLocaleString('fr-FR', {
       minimumFractionDigits: 2, maximumFractionDigits: 2
     }) + ' Ar';
@@ -8700,8 +8800,36 @@ async function showPurchaseHistoryDetail(purchaseId) {
       <p><strong>Sous-total :</strong> ${money(purchase.subtotal)}</p>
       <p><strong>Remise globale :</strong> ${money(purchase.discount_amount)}</p>
       <p><strong>Transport :</strong> ${money(purchase.transport_cost)}</p>
-      <p><strong>Autres frais :</strong> ${money(purchase.additional_cost)}</p>
+      <p><strong>Frais capitalisables :</strong> ${money(purchase.capitalized_cost_total)}</p>
+      <p><strong>Charges de période :</strong> ${money(purchase.period_expense_total)}</p>
+      <p><strong>TVA récupérable :</strong> ${money(purchase.recoverable_tax_total)}</p>
+      <h4>Détail des frais et taxes</h4>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;">
+          <thead><tr><th>Description</th><th>Catégorie</th><th>Traitement</th><th>Montant</th><th>Répartition</th></tr></thead>
+          <tbody>${(costs || []).map(cost => `
+            <tr>
+              <td>${purchaseEscapeHtml(cost.description)}</td>
+              <td>${purchaseEscapeHtml(cost.category)}</td>
+              <td>${purchaseEscapeHtml(cost.treatment)}</td>
+              <td>${money(cost.amount)}</td>
+              <td>${purchaseEscapeHtml(cost.allocation_method)}</td>
+            </tr>
+          `).join('')}</tbody>
+        </table>
+      </div>
       <h4>Total : ${money(purchase.total_amount)}</h4>
+      <h4>Répartition des frais capitalisables</h4>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;">
+          <thead><tr><th>Frais</th><th>Article</th><th>Montant réparti</th></tr></thead>
+          <tbody>${(allocations || []).map(allocation => {
+            const cost = (costs || []).find(item => item.id === allocation.purchase_cost_id);
+            const item = (items || []).find((entry, index) => entry.id === allocation.purchase_item_id);
+            return `<tr><td>${purchaseEscapeHtml(cost?.description || '—')}</td><td>${purchaseEscapeHtml(item?.product_name_snapshot || '—')}</td><td>${money(allocation.allocation_amount)}</td></tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>
       <p><strong>Notes :</strong> ${purchaseEscapeHtml(purchase.notes || '—')}</p>
       <button type="button" class="secondary" id="closePurchaseHistoryDetailBtn">Fermer les détails</button>
     `;
