@@ -8929,7 +8929,7 @@ async function enregistrerMouvementStock() {
 
   try {
     const { data, error } = await supabase.rpc(
-      'enregistrer_mouvement_stock',
+      'enregistrer_mouvement_stock_v2',
       {
         p_product_id: productId,
         p_movement_type: movementType,
@@ -8946,7 +8946,7 @@ async function enregistrerMouvementStock() {
     await loadInventaire();
 
     message.textContent =
-      `Mouvement enregistré avec succès. Nouveau stock : ${data}`;
+      `Mouvement enregistré avec succès. Référence : ${data.reference_code} — Nouveau stock : ${Number(data.new_stock).toLocaleString('fr-FR')}`;
 
   } catch (error) {
     console.error('Erreur mouvement stock:', error);
@@ -8987,6 +8987,7 @@ async function loadHistoriqueMouvements() {
     const { data, error } = await supabase
       .from('stock_movements')
       .select(`
+        reference_code,
         movement_date,
         movement_type,
         quantity,
@@ -9064,6 +9065,7 @@ async function loadHistoriqueMouvements() {
           <tr>
             <td>${safe(date)}</td>
             <td>${safe(productName)}</td>
+            <td><strong>${safe(movement.reference_code || '—')}</strong></td>
             <td>${type}</td>
             <td style="text-align:right">
               ${Number(movement.quantity).toLocaleString('fr-FR')}
@@ -9077,11 +9079,12 @@ async function loadHistoriqueMouvements() {
         <div class="card">
           <p>Nombre de mouvements : ${filteredData.length}</p>
           <div style="width:100%; overflow-x:auto;">
-            <table style="min-width:650px; width:100%; border-collapse:collapse;">
+            <table style="min-width:760px; width:100%; border-collapse:collapse;">
               <thead>
                 <tr>
                   <th>Date</th>
                   <th>Produit</th>
+                  <th>Référence VOLAMASO</th>
                   <th>Type</th>
                   <th>Quantité</th>
                   <th>Motif</th>
