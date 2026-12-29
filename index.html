@@ -8612,11 +8612,19 @@ async function submitPurchaseReceipt() {
     });
     if (error) throw error;
 
+    const { data: savedPurchase, error: referenceError } = await supabase
+      .from('purchase_entries')
+      .select('reference_code')
+      .eq('id', data.purchase_id)
+      .eq('organisation_id', organisationId)
+      .single();
+    if (referenceError) throw referenceError;
+
     $('purchaseSupplier').value = '';
     $('purchaseInvoiceReference').value = '';
     $('purchaseReceiptForm').hidden = true;
     message.textContent =
-      'Achat réceptionné avec succès. Référence : ' + data.purchase_id +
+      'Achat réceptionné avec succès. Référence VOLAMASO : ' + savedPurchase.reference_code +
       ' — Total : ' + Number(data.total_amount).toLocaleString('fr-FR') + ' Ar. ' +
       '(Coûts stock : ' + Number(data.capitalized_cost_total || 0).toLocaleString('fr-FR') + ' Ar ; charges : ' +
       Number(data.period_expense_total || 0).toLocaleString('fr-FR') + ' Ar ; taxes récupérables : ' +
@@ -8669,7 +8677,7 @@ async function loadPurchaseHistory() {
 
     let query = supabase
       .from('purchase_entries')
-      .select('id,supplier_name,invoice_reference,purchase_date,subtotal,discount_amount,transport_cost,additional_cost,total_amount,capitalized_cost_total,period_expense_total,recoverable_tax_total,status,notes,posted_at,created_at')
+      .select('id,reference_code,supplier_name,invoice_reference,purchase_date,subtotal,discount_amount,transport_cost,additional_cost,total_amount,capitalized_cost_total,period_expense_total,recoverable_tax_total,status,notes,posted_at,created_at')
       .eq('organisation_id', organisationId)
       .order('purchase_date', { ascending: false })
       .order('created_at', { ascending: false })
@@ -8687,6 +8695,7 @@ async function loadPurchaseHistory() {
     purchaseHistoryState.rows = (data || []).filter(row =>
       !search ||
       String(row.supplier_name || '').toLocaleLowerCase().includes(search) ||
+      String(row.reference_code || '').toLocaleLowerCase().includes(search) ||
       String(row.invoice_reference || '').toLocaleLowerCase().includes(search)
     );
 
@@ -8701,13 +8710,14 @@ async function loadPurchaseHistory() {
         <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
           <table style="min-width:720px;width:100%;border-collapse:collapse;">
             <thead><tr>
-              <th>Date</th><th>Fournisseur</th><th>Référence</th>
+              <th>Date</th><th>Fournisseur</th><th>Réf. VOLAMASO</th><th>Réf. facture</th>
               <th>Total</th><th>Statut</th><th>Détails</th>
             </tr></thead>
             <tbody>${purchaseHistoryState.rows.map(row => `
               <tr>
                 <td>${purchaseEscapeHtml(row.purchase_date)}</td>
                 <td>${purchaseEscapeHtml(row.supplier_name || '—')}</td>
+                <td><strong>${purchaseEscapeHtml(row.reference_code)}</strong></td>
                 <td>${purchaseEscapeHtml(row.invoice_reference || '—')}</td>
                 <td style="text-align:right">${money(row.total_amount)}</td>
                 <td>${purchaseEscapeHtml(row.status)}</td>
@@ -8772,7 +8782,8 @@ async function showPurchaseHistoryDetail(purchaseId) {
     detail.innerHTML = `
       <h4>Détail de l’achat</h4>
       <p><strong>Fournisseur :</strong> ${purchaseEscapeHtml(purchase.supplier_name || '—')}</p>
-      <p><strong>Référence :</strong> ${purchaseEscapeHtml(purchase.invoice_reference || '—')}</p>
+      <p><strong>Référence VOLAMASO :</strong> ${purchaseEscapeHtml(purchase.reference_code)}</p>
+      <p><strong>Référence facture :</strong> ${purchaseEscapeHtml(purchase.invoice_reference || '—')}</p>
       <p><strong>Date :</strong> ${purchaseEscapeHtml(purchase.purchase_date)}</p>
       <p><strong>Statut :</strong> ${purchaseEscapeHtml(purchase.status)}</p>
       <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
