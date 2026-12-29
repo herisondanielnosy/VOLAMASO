@@ -9616,18 +9616,20 @@ async function prepareSalesForm() {
   button.disabled = true;
   message.textContent = 'Vérification des droits et chargement des produits...';
   try {
-    const [commercial, inventory] = await Promise.all([
-      supabase.rpc('organisation_has_permission', {
-        p_organisation_id: organisationId, p_permission_code: 'commercial.manage'
-      }),
-      supabase.rpc('organisation_has_permission', {
-        p_organisation_id: organisationId, p_permission_code: 'inventory.manage'
-      })
-    ]);
-    if (commercial.error) throw commercial.error;
-    if (inventory.error) throw inventory.error;
-    if (!commercial.data || !inventory.data) {
-      throw new Error('Les permissions commercial.manage et inventory.manage sont requises.');
+    // Commercial still uses the legacy Owner/Admin role until its
+    // permission enforcement is explicitly enabled for this organisation.
+    // The server-side create_sale_with_stock_v1 RPC remains authoritative
+    // and independently validates both Commercial and Inventory access.
+    const { data: canManageInventory, error: inventoryError } = await supabase.rpc(
+      'organisation_has_permission',
+      {
+        p_organisation_id: organisationId,
+        p_permission_code: 'inventory.manage'
+      }
+    );
+    if (inventoryError) throw inventoryError;
+    if (canManageInventory !== true) {
+      throw new Error('La permission inventory.manage est requise pour sortir le stock.');
     }
     const [productsResult, unitsResult] = await Promise.all([
       supabase.from('products')
