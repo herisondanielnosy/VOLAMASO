@@ -6397,7 +6397,13 @@ printGrandLivreBtn.className = 'primary full';
 printGrandLivreBtn.style.margin = '18px 0';
 printGrandLivreBtn.textContent = '🖨️ Imprimer / PDF Grand Livre';
 
-printGrandLivreBtn.addEventListener('click', async () => {\n  try {\n    await requireAccountingExportPermissions(entries);\n  } catch (error) {\n    alert(error.message || 'Exportation non autorisée.');\n    return;\n  }
+printGrandLivreBtn.addEventListener('click', async () => {
+  try {
+    await requireAccountingExportPermissions(entries);
+  } catch (error) {
+    alert(error.message || 'Exportation non autorisée.');
+    return;
+  }
   const printWindow = window.open('', '_blank');
 
   if (!printWindow) {
