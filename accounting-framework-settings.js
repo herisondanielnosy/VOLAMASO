@@ -51,12 +51,7 @@ export async function initAccountingFrameworkSettings({ user, organisationId }) 
             <input id="frameworkSector" maxlength="80" placeholder="Ex. Commerce, industrie, microfinance...">
           </label>
           <label>Pays
-            <select id="frameworkCountry">
-              <option value="MG">Madagascar</option>
-              <option value="FR">France</option><option value="US">États-Unis</option>
-              <option value="KE">Kenya</option><option value="MU">Maurice</option>
-              <option value="OTHER">Autre</option>
-            </select>
+            <input id="frameworkCountry" maxlength="2" minlength="2" value="MG" placeholder="Code ISO, ex. MG">
           </label>
           <label>Forme juridique
             <input id="frameworkLegalForm" maxlength="100" placeholder="Ex. SARL, SA, Association...">
@@ -153,6 +148,15 @@ export async function initAccountingFrameworkSettings({ user, organisationId }) 
       'Aucun référentiel sélectionné pour cette organisation. Aucun choix automatique ne sera appliqué.';
   }
 
+  const latestEffectiveDate = history[0]?.effective_from || '2026-12-31';
+  const nextAllowedDate = (() => {
+    const d = new Date(latestEffectiveDate + 'T00:00:00');
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().slice(0, 10);
+  })();
+  $('frameworkEffectiveDate').min = nextAllowedDate;
+  if ($('frameworkEffectiveDate').value < nextAllowedDate) $('frameworkEffectiveDate').value = nextAllowedDate;
+
   $('frameworkChoice').innerHTML = '<option value="">— Choisir un référentiel —</option>' +
     usable.map(f => `<option value="${esc(f.id)}" ${f.accountCount === 0 ? 'disabled' : ''}>${esc(f.framework_name)} — ${esc(f.framework_version)} (${f.accountCount} comptes)${f.accountCount === 0 ? ' — catalogue non prêt' : ''}</option>`).join('');
 
@@ -182,12 +186,14 @@ export async function initAccountingFrameworkSettings({ user, organisationId }) 
 
   $('frameworkSaveProfileBtn').addEventListener('click', async () => {
     const currency = $('frameworkCurrency').value.trim().toUpperCase();
+    const country = $('frameworkCountry').value.trim().toUpperCase();
     if (currency.length !== 3) return status('La devise doit être un code ISO de 3 lettres, par exemple MGA.');
+    if (!/^[A-Z]{2}$/.test(country)) return status('Le pays doit être un code ISO 3166-1 alpha-2 de 2 lettres, par exemple MG.');
     const payload = {
       organisation_id: organisationId,
       organisation_type: $('frameworkOrgType').value || null,
       sector_code: $('frameworkSector').value.trim() || null,
-      country_code: $('frameworkCountry').value,
+      country_code: country,
       legal_form: $('frameworkLegalForm').value.trim() || null,
       tax_regime: $('frameworkTaxRegime').value.trim() || null,
       base_currency: currency
@@ -205,12 +211,11 @@ export async function initAccountingFrameworkSettings({ user, organisationId }) 
   });
 
   $('frameworkSaveSelectionBtn').addEventListener('click', async () => {
-    if (history.length) return status('Un référentiel est déjà enregistré. Pour le modifier, il faut une nouvelle période d’application ultérieure.');
     const framework = usable.find(f => f.id === $('frameworkChoice').value);
     if (!framework || framework.accountCount === 0) return status('Choisissez un référentiel actif avec un catalogue de comptes disponible.');
     const effectiveDate = $('frameworkEffectiveDate').value;
     if (!effectiveDate) return status('Choisissez la date d’application.');
-    if (effectiveDate < '2027-01-01') return status('La date ne peut pas être antérieure au 01/01/2027 pour cette première configuration.');
+    if (effectiveDate < nextAllowedDate) return status('La date doit être postérieure au dernier référentiel enregistré (' + latestEffectiveDate + ').');
     const reason = $('frameworkReason').value.trim();
     if (!reason) return status('Veuillez indiquer le motif de ce choix.');
     const confirmation = confirm(
