@@ -10041,9 +10041,17 @@ async function loadTreasuryAccounts() {
   if (!currentUser || !orgId) return;
   try {
     const { data: accounts, error } = await supabase.from('cash_accounts')
-      .select('id,account_code,account_name,account_type,currency_code,opening_balance,is_active')
+      .select('id,account_code,account_name,account_type,currency_code,opening_balance,is_active,accounting_account_id')
       .eq('organisation_id', orgId).order('created_at', { ascending: true });
     if (error) throw error;
+    const { data: ledgerAccounts, error: ledgerAccountsError } = await supabase
+      .from('accounting_accounts')
+      .select('id,account_code,account_name,account_name_fr,account_class')
+      .eq('organisation_id', orgId)
+      .eq('account_class', 5)
+      .order('account_code', { ascending: true });
+    if (ledgerAccountsError) throw ledgerAccountsError;
+    window.volamasoTreasuryLedgerAccounts = ledgerAccounts || [];
     const { data: movements, error: movementError } = await supabase.from('cash_transactions')
       .select('cash_account_id,direction,amount').eq('organisation_id', orgId);
     if (movementError) throw movementError;
@@ -10087,14 +10095,24 @@ async function loadTreasuryAccounts() {
     if (!accounts?.length) {
       host.innerHTML = '<p class="empty">Aucun compte créé. Créez d’abord une caisse ou un compte.</p>';
     } else {
-      host.innerHTML = '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Code</th><th>Compte</th><th>Type</th><th>Devise</th><th>Solde initial</th><th>Solde actuel</th><th>Statut</th></tr></thead><tbody>' +
+      host.innerHTML = '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Code</th><th>Compte</th><th>Type</th><th>Devise</th><th>Solde initial</th><th>Solde actuel</th><th>Statut</th><th>Compte comptable (classe 5)</th></tr></thead><tbody>' +
         accounts.map(a => {
           const balance = Number(a.opening_balance || 0) + (balances[a.id] || 0);
           return '<tr><td><strong>' + saleSafe(a.account_code) + '</strong></td><td>' + saleSafe(a.account_name) +
             '</td><td>' + saleSafe(a.account_type) + '</td><td>' + saleSafe(a.currency_code) +
             '</td><td class="treasury-number">' + Number(a.opening_balance || 0).toLocaleString('fr-FR') + ' Ar</td>' +
             '<td class="treasury-number"><strong>' + balance.toLocaleString('fr-FR') + ' Ar</strong></td><td>' +
-            (a.is_active ? 'Actif' : 'Inactif') + '</td></tr>';
+            (a.is_active ? 'Actif' : 'Inactif') + '</td><td>' +
+            '<div class="treasury-ledger-mapping"><select class="treasury-ledger-account" data-cash-account-id="' + saleSafe(a.id) + '">' +
+            '<option value="">— Non configuré —</option>' +
+            (window.volamasoTreasuryLedgerAccounts || []).map(la =>
+              '<option value="' + saleSafe(la.id) + '"' +
+              (la.id === a.accounting_account_id ? ' selected' : '') + '>' +
+              saleSafe(la.account_code) + ' — ' + saleSafe(la.account_name_fr || la.account_name) +
+              '</option>'
+            ).join('') +
+            '</select><button type="button" class="secondary treasury-save-ledger-mapping" data-cash-account-id="' +
+            saleSafe(a.id) + '">Enregistrer</button></div></td></tr>';
         }).join('') + '</tbody></table></div>';
     }
     const { data: payments, error: paymentError } = await supabase.from('sale_payments')
@@ -10301,6 +10319,31 @@ $('createTreasuryAccountBtn').addEventListener('click', async () => {
   } finally { button.disabled = false; }
 });
 $('refreshTreasuryBtn').addEventListener('click', loadTreasuryAccounts);
+$('treasuryAccountsList').addEventListener('click', async event => {
+  const button = event.target.closest('.treasury-save-ledger-mapping');
+  if (!button) return;
+  const accountId = button.dataset.cashAccountId;
+  const select = $('treasuryAccountsList').querySelector(
+    '.treasury-ledger-account[data-cash-account-id="' + accountId + '"]'
+  );
+  if (!select || !window.activeOrganisationId) return;
+  button.disabled = true;
+  try {
+    const { error } = await supabase.rpc('treasury_set_cash_account_ledger_mapping', {
+      p_organisation_id: window.activeOrganisationId,
+      p_cash_account_id: accountId,
+      p_accounting_account_id: select.value || null
+    });
+    if (error) throw error;
+    const message = $('treasuryAccountMessage');
+    message.textContent = 'Compte comptable associé avec succès.';
+    await loadTreasuryAccounts();
+  } catch (error) {
+    $('treasuryAccountMessage').textContent = 'Erreur de paramétrage comptable : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 ['treasuryMovementHistorySearch','treasuryMovementHistoryAccount','treasuryMovementHistoryType',
  'treasuryMovementHistoryFrom','treasuryMovementHistoryTo','treasuryTransferHistorySearch',
  'treasuryTransferHistoryFrom','treasuryTransferHistoryTo'].forEach(id => {
