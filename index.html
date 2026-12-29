@@ -1843,7 +1843,7 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     <div class="form-group"><label for="treasuryMovementType">Type d’opération</label><select id="treasuryMovementType"><option value="DEPOSIT">Dépôt / entrée de fonds</option><option value="WITHDRAWAL">Retrait / sortie de fonds</option></select></div>
     <div class="form-group"><label for="treasuryMovementAmount">Montant (Ar)</label><input id="treasuryMovementAmount" type="number" min="0.01" step="0.01" placeholder="Montant"></div>
     <div class="form-group"><label for="treasuryMovementDescription">Motif obligatoire</label><input id="treasuryMovementDescription" type="text" placeholder="Ex. Approvisionnement de caisse, dépense..."></div>
-    <button class="secondary" type="button" id="submitTreasuryMovementBtn">Enregistrer le dépôt / retrait</button>
+    <button class="secondary" type="button" id="submitTreasuryMovementBtn" disabled>Enregistrer le dépôt / retrait</button>
     <p id="treasuryMovementMessage" class="message" aria-live="polite"></p>
 
     <hr>
@@ -1853,7 +1853,7 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     <div class="form-group"><label for="treasuryTransferTo">Compte destinataire</label><select id="treasuryTransferTo"><option value="">Choisir le compte destinataire</option></select></div>
     <div class="form-group"><label for="treasuryTransferAmount">Montant à transférer (Ar)</label><input id="treasuryTransferAmount" type="number" min="0.01" step="0.01" placeholder="Montant"></div>
     <div class="form-group"><label for="treasuryTransferDescription">Motif obligatoire</label><input id="treasuryTransferDescription" type="text" placeholder="Ex. Transfert de caisse vers Mobile Money"></div>
-    <button class="secondary" type="button" id="submitTreasuryTransferBtn">Effectuer le transfert</button>
+    <button class="secondary" type="button" id="submitTreasuryTransferBtn" disabled>Effectuer le transfert</button>
     <p id="treasuryTransferMessage" class="message" aria-live="polite"></p>
 
     <h5>📒 Historique des mouvements de trésorerie</h5>
