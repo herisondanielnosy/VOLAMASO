@@ -1800,6 +1800,14 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
       <input type="number" id="saleAmountPaid" min="0" step="0.01" value="0">
     </div>
     <div class="form-group">
+      <label for="saleInitialPaymentAccount">Compte de réception du paiement (obligatoire si montant payé supérieur à zéro)</label>
+      <select id="saleInitialPaymentAccount"><option value="">Choisir une caisse/un compte</option></select>
+    </div>
+    <div class="form-group">
+      <label for="saleInitialPaymentMethod">Mode de paiement</label>
+      <select id="saleInitialPaymentMethod"><option value="CASH">Espèces</option><option value="MOBILE_MONEY">Mobile Money</option><option value="BANK_TRANSFER">Virement bancaire</option><option value="CARD">Carte</option><option value="OTHER">Autre</option></select>
+    </div>
+    <div class="form-group">
       <label for="saleNotes">Notes (facultatif)</label>
       <input type="text" id="saleNotes" placeholder="Informations complémentaires">
     </div>
@@ -9793,18 +9801,24 @@ async function prepareSalesForm() {
     if (canManageInventory !== true) {
       throw new Error('La permission inventory.manage est requise pour sortir le stock.');
     }
-    const [productsResult, unitsResult] = await Promise.all([
+    const [productsResult, unitsResult, accountsResult] = await Promise.all([
       supabase.from('products')
         .select('id,name,sale_price,stock_quantity')
         .eq('organisation_id', organisationId).order('name'),
       supabase.from('product_units')
         .select('id,product_id,unit_name,conversion_to_base,is_base_unit,is_sale_unit,is_active')
-        .eq('organisation_id', organisationId).eq('is_active', true).eq('is_sale_unit', true)
+        .eq('organisation_id', organisationId).eq('is_active', true).eq('is_sale_unit', true),
+      supabase.from('cash_accounts')
+        .select('id,account_name,account_type').eq('organisation_id', organisationId).eq('is_active', true)
     ]);
     if (productsResult.error) throw productsResult.error;
     if (unitsResult.error) throw unitsResult.error;
+    if (accountsResult.error) throw accountsResult.error;
     salesState.products = productsResult.data || [];
     salesState.units = unitsResult.data || [];
+    $('saleInitialPaymentAccount').innerHTML = '<option value="">Choisir une caisse/un compte</option>' +
+      (accountsResult.data || []).map(a => '<option value="' + saleSafe(a.id) + '">' +
+        saleSafe(a.account_name) + ' (' + saleSafe(a.account_type) + ')</option>').join('');
     if (!salesState.products.length) throw new Error('Aucun produit disponible dans cette organisation.');
     $('saleLines').innerHTML = '';
     $('saleCustomerName').value = '';
@@ -9869,6 +9883,11 @@ $('submitSaleBtn').addEventListener('click', async () => {
     message.textContent = 'Le montant payé est invalide.';
     return;
   }
+  const initialPaymentAccount = $('saleInitialPaymentAccount').value || null;
+  if (amountPaid > 0 && !initialPaymentAccount) {
+    message.textContent = 'Sélectionnez une caisse/un compte pour enregistrer le paiement immédiat.';
+    return;
+  }
   if (!organisationId) {
     message.textContent = 'Aucune organisation active.';
     return;
@@ -9878,13 +9897,15 @@ $('submitSaleBtn').addEventListener('click', async () => {
   try {
     const dateValue = $('saleDate').value;
     const saleDate = dateValue ? new Date(dateValue + 'T00:00:00').toISOString() : new Date().toISOString();
-    const { data, error } = await supabase.rpc('create_sale_with_stock_v1', {
+    const { data, error } = await supabase.rpc('create_sale_with_stock_v2', {
       p_organisation_id: organisationId,
       p_customer_name: $('saleCustomerName').value.trim() || null,
       p_sale_date: saleDate,
       p_amount_paid: amountPaid,
+      p_cash_account_id: initialPaymentAccount,
       p_items: items,
-      p_notes: $('saleNotes').value.trim() || null
+      p_notes: $('saleNotes').value.trim() || null,
+      p_payment_method: $('saleInitialPaymentMethod').value
     });
     if (error) throw error;
     $('salesForm').hidden = true;
@@ -9895,6 +9916,7 @@ $('submitSaleBtn').addEventListener('click', async () => {
     await loadInventaire();
     await loadHistoriqueMouvements();
     await loadSalesHistory();
+    await loadTreasuryAccounts();
   } catch (error) {
     console.error('Erreur vente:', error);
     message.textContent = 'Erreur : ' + error.message;
