@@ -643,7 +643,12 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
 #treasuryPanel table.treasury-table thead th { background:rgba(127,145,165,.18); font-weight:700; }
 #treasuryPanel table.treasury-table tbody tr:nth-child(even) { background:rgba(127,145,165,.06); }
 #treasuryPanel table.treasury-table td.treasury-number { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
-@media(max-width:600px) { #treasuryPanel table.treasury-table th,#treasuryPanel table.treasury-table td { padding:8px 6px; font-size:12px; } }
+#treasuryPanel .treasury-history-tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; align-items:end; margin:10px 0; }
+#treasuryPanel .treasury-history-tools .form-group { min-width:0; margin:0; }
+#treasuryPanel .treasury-history-tools input,#treasuryPanel .treasury-history-tools select { width:100%; min-width:0; box-sizing:border-box; }
+#treasuryPanel .treasury-history-tools label { display:block; margin-bottom:5px; font-size:13px; }
+#treasuryPanel .treasury-history-summary { padding:9px 11px; border:1px solid #8795a5; border-radius:7px; margin:8px 0; font-size:13px; }
+@media(max-width:600px) { #treasuryPanel table.treasury-table th,#treasuryPanel table.treasury-table td { padding:8px 6px; font-size:12px; } #treasuryPanel .treasury-history-tools { grid-template-columns:repeat(2,minmax(0,1fr)); } #treasuryPanel .treasury-history-tools .form-group:first-child { grid-column:1/-1; } }
 /* VOLAMASO - Tableau historique des ventes avec cellules séparées */
 #salesHistoryList .sales-history-table-wrap {
   width: 100%;
@@ -1857,8 +1862,22 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     <p id="treasuryTransferMessage" class="message" aria-live="polite"></p>
 
     <h5>📒 Historique des mouvements de trésorerie</h5>
+    <div class="treasury-history-tools">
+      <div class="form-group"><label for="treasuryMovementHistorySearch">Recherche (référence ou motif)</label><input id="treasuryMovementHistorySearch" type="search" placeholder="Rechercher..."></div>
+      <div class="form-group"><label for="treasuryMovementHistoryAccount">Compte</label><select id="treasuryMovementHistoryAccount"><option value="">Tous les comptes</option></select></div>
+      <div class="form-group"><label for="treasuryMovementHistoryType">Type</label><select id="treasuryMovementHistoryType"><option value="">Tous</option><option value="DEPOSIT">Dépôt</option><option value="WITHDRAWAL">Retrait</option><option value="SALE_PAYMENT">Paiement client</option><option value="TRANSFER_IN">Transfert reçu</option><option value="TRANSFER_OUT">Transfert envoyé</option></select></div>
+      <div class="form-group"><label for="treasuryMovementHistoryFrom">Du</label><input id="treasuryMovementHistoryFrom" type="date"></div>
+      <div class="form-group"><label for="treasuryMovementHistoryTo">Au</label><input id="treasuryMovementHistoryTo" type="date"></div>
+    </div>
+    <p id="treasuryMovementHistorySummary" class="smallnote" aria-live="polite">Aucun mouvement chargé.</p>
     <div id="treasuryMovementsList"><p class="empty">Les mouvements de caisse seront affichés ici.</p></div>
     <h5>🔁 Historique des transferts</h5>
+    <div class="treasury-history-tools">
+      <div class="form-group"><label for="treasuryTransferHistorySearch">Recherche (référence ou motif)</label><input id="treasuryTransferHistorySearch" type="search" placeholder="Rechercher..."></div>
+      <div class="form-group"><label for="treasuryTransferHistoryFrom">Du</label><input id="treasuryTransferHistoryFrom" type="date"></div>
+      <div class="form-group"><label for="treasuryTransferHistoryTo">Au</label><input id="treasuryTransferHistoryTo" type="date"></div>
+    </div>
+    <p id="treasuryTransferHistorySummary" class="smallnote" aria-live="polite">Aucun transfert chargé.</p>
     <div id="treasuryTransfersList"><p class="empty">Les transferts seront affichés ici.</p></div>
   </section>
 </div>
@@ -10089,38 +10108,97 @@ async function loadTreasuryMovements() {
   const transferHost = $('treasuryTransfersList');
   if (!orgId || !movementHost || !transferHost) return;
   const accounts = window.volamasoTreasuryAccounts || [];
-  const accountMap = Object.fromEntries(accounts.map(a => [a.id, a.account_name]));
+  const accountMap = Object.fromEntries(accounts.map(a => [a.id, a]));
+  const money = value => Number(value || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  const dateKey = value => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+  };
+  const inDateRange = (value, from, to) => {
+    const key = dateKey(value);
+    return (!from || key >= from) && (!to || key <= to);
+  };
   const { data: rows, error } = await supabase.from('cash_transactions')
-    .select('id,reference_code,cash_account_id,direction,amount,currency_code,transaction_type,transaction_at,description')
+    .select('id,reference_code,cash_account_id,direction,amount,currency_code,transaction_type,source_type,source_id,transaction_at,description')
     .eq('organisation_id', orgId).order('transaction_at', { ascending: false }).limit(250);
   if (error) throw error;
-  movementHost.innerHTML = rows?.length
+
+  const accountFilter = $('treasuryMovementHistoryAccount');
+  if (accountFilter) {
+    const previous = accountFilter.value;
+    accountFilter.innerHTML = '<option value="">Tous les comptes</option>' +
+      accounts.map(a => '<option value="' + saleSafe(a.id) + '">' +
+        saleSafe(a.account_name) + ' (' + saleSafe(a.account_code) + ')</option>').join('');
+    if (previous && accounts.some(a => a.id === previous)) accountFilter.value = previous;
+  }
+  const movementSearch = ($('treasuryMovementHistorySearch')?.value || '').trim().toLocaleLowerCase('fr-FR');
+  const movementAccount = accountFilter?.value || '';
+  const movementType = $('treasuryMovementHistoryType')?.value || '';
+  const movementFrom = $('treasuryMovementHistoryFrom')?.value || '';
+  const movementTo = $('treasuryMovementHistoryTo')?.value || '';
+  const filteredRows = (rows || []).filter(row => {
+    const searchable = [row.reference_code, row.description, row.transaction_type, row.source_type]
+      .filter(Boolean).join(' ').toLocaleLowerCase('fr-FR');
+    return (!movementSearch || searchable.includes(movementSearch)) &&
+      (!movementAccount || row.cash_account_id === movementAccount) &&
+      (!movementType || row.transaction_type === movementType) &&
+      inDateRange(row.transaction_at, movementFrom, movementTo);
+  });
+  const incoming = filteredRows.filter(r => r.direction === 'IN').reduce((sum, r) => sum + Number(r.amount || 0), 0);
+  const outgoing = filteredRows.filter(r => r.direction === 'OUT').reduce((sum, r) => sum + Number(r.amount || 0), 0);
+  $('treasuryMovementHistorySummary').textContent =
+    filteredRows.length + ' mouvement(s) affiché(s) sur ' + (rows || []).length +
+    ' chargé(s) — Entrées : ' + money(incoming) + ' MGA — Sorties : ' + money(outgoing) +
+    ' MGA — Solde net de la sélection : ' + money(incoming - outgoing) + ' MGA.';
+  movementHost.innerHTML = filteredRows.length
     ? '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Date</th><th>Référence</th><th>Compte</th><th>Opération</th><th>Montant</th><th>Motif</th></tr></thead><tbody>' +
-      rows.map(row => '<tr><td>' + saleSafe(new Date(row.transaction_at).toLocaleString('fr-FR')) +
-        '</td><td><strong>' + saleSafe(row.reference_code) + '</strong></td><td>' +
-        saleSafe(accountMap[row.cash_account_id] || 'Compte') + '</td><td>' +
-        saleSafe(row.transaction_type) + (row.direction === 'IN' ? ' (Entrée)' : ' (Sortie)') +
-        '</td><td class="treasury-number">' + (row.direction === 'IN' ? '+' : '−') +
-        Number(row.amount).toLocaleString('fr-FR') + ' ' + saleSafe(row.currency_code) +
-        '</td><td>' + saleSafe(row.description || '—') + '</td></tr>').join('') +
-      '</tbody></table></div>'
-    : '<p class="empty">Aucun mouvement de trésorerie enregistré.</p>';
+      filteredRows.map(row => {
+        const account = accountMap[row.cash_account_id] || {};
+        const label = row.transaction_type === 'DEPOSIT' ? 'Dépôt' :
+          row.transaction_type === 'WITHDRAWAL' ? 'Retrait' :
+          row.transaction_type === 'SALE_PAYMENT' ? 'Paiement client' :
+          row.transaction_type === 'TRANSFER_IN' ? 'Transfert reçu' :
+          row.transaction_type === 'TRANSFER_OUT' ? 'Transfert envoyé' : row.transaction_type;
+        return '<tr><td>' + saleSafe(new Date(row.transaction_at).toLocaleString('fr-FR')) +
+          '</td><td><strong>' + saleSafe(row.reference_code) + '</strong></td><td>' +
+          saleSafe(account.account_name || 'Compte') + '<br><small>' + saleSafe(account.account_code || '') + '</small></td><td>' +
+          saleSafe(label) + (row.direction === 'IN' ? ' (Entrée)' : ' (Sortie)') +
+          '</td><td class="treasury-number">' + (row.direction === 'IN' ? '+' : '−') +
+          money(row.amount) + ' ' + saleSafe(row.currency_code) +
+          '</td><td>' + saleSafe(row.description || '—') + '</td></tr>';
+      }).join('') + '</tbody></table></div>'
+    : '<p class="empty">Aucun mouvement ne correspond aux filtres sélectionnés.</p>';
 
   const { data: transfers, error: transferError } = await supabase.from('treasury_transfers')
     .select('id,reference_code,from_account_id,to_account_id,amount,currency_code,transferred_at,description')
     .eq('organisation_id', orgId).order('transferred_at', { ascending: false }).limit(250);
   if (transferError) throw transferError;
-  transferHost.innerHTML = transfers?.length
+  const transferSearch = ($('treasuryTransferHistorySearch')?.value || '').trim().toLocaleLowerCase('fr-FR');
+  const transferFrom = $('treasuryTransferHistoryFrom')?.value || '';
+  const transferTo = $('treasuryTransferHistoryTo')?.value || '';
+  const filteredTransfers = (transfers || []).filter(row => {
+    const searchable = [row.reference_code, row.description,
+      accountMap[row.from_account_id]?.account_name, accountMap[row.to_account_id]?.account_name]
+      .filter(Boolean).join(' ').toLocaleLowerCase('fr-FR');
+    return (!transferSearch || searchable.includes(transferSearch)) &&
+      inDateRange(row.transferred_at, transferFrom, transferTo);
+  });
+  const transferTotal = filteredTransfers.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  $('treasuryTransferHistorySummary').textContent =
+    filteredTransfers.length + ' transfert(s) affiché(s) sur ' + (transfers || []).length +
+    ' chargé(s) — Montant total transféré : ' + money(transferTotal) + ' MGA.';
+  transferHost.innerHTML = filteredTransfers.length
     ? '<div class="table-wrap treasury-table-wrap"><table class="treasury-table"><thead><tr><th>Date</th><th>Référence transfert</th><th>Source</th><th>Destination</th><th>Montant</th><th>Motif</th></tr></thead><tbody>' +
-      transfers.map(row => '<tr><td>' + saleSafe(new Date(row.transferred_at).toLocaleString('fr-FR')) +
+      filteredTransfers.map(row => '<tr><td>' + saleSafe(new Date(row.transferred_at).toLocaleString('fr-FR')) +
         '</td><td><strong>' + saleSafe(row.reference_code) + '</strong></td><td>' +
-        saleSafe(accountMap[row.from_account_id] || 'Compte') + '</td><td>' +
-        saleSafe(accountMap[row.to_account_id] || 'Compte') + '</td><td class="treasury-number">' +
-        Number(row.amount).toLocaleString('fr-FR') + ' ' + saleSafe(row.currency_code) +
+        saleSafe(accountMap[row.from_account_id]?.account_name || 'Compte') + '</td><td>' +
+        saleSafe(accountMap[row.to_account_id]?.account_name || 'Compte') + '</td><td class="treasury-number">' +
+        money(row.amount) + ' ' + saleSafe(row.currency_code) +
         '</td><td>' + saleSafe(row.description || '—') + '</td></tr>').join('') +
       '</tbody></table></div>'
-    : '<p class="empty">Aucun transfert enregistré.</p>';
+    : '<p class="empty">Aucun transfert ne correspond aux filtres sélectionnés.</p>';
 }
+
 $('createTreasuryAccountBtn').addEventListener('click', async () => {
   const message = $('treasuryAccountMessage');
   const button = $('createTreasuryAccountBtn');
@@ -10145,6 +10223,17 @@ $('createTreasuryAccountBtn').addEventListener('click', async () => {
   } finally { button.disabled = false; }
 });
 $('refreshTreasuryBtn').addEventListener('click', loadTreasuryAccounts);
+['treasuryMovementHistorySearch','treasuryMovementHistoryAccount','treasuryMovementHistoryType',
+ 'treasuryMovementHistoryFrom','treasuryMovementHistoryTo','treasuryTransferHistorySearch',
+ 'treasuryTransferHistoryFrom','treasuryTransferHistoryTo'].forEach(id => {
+  const control = $(id);
+  if (control) control.addEventListener(control.tagName === 'INPUT' ? 'input' : 'change', () => {
+    loadTreasuryMovements().catch(error => {
+      console.error('Filtres historique trésorerie:', error);
+      $('treasuryMovementHistorySummary').textContent = 'Erreur de chargement : ' + error.message;
+    });
+  });
+});
 $('submitTreasuryMovementBtn').addEventListener('click', async () => {
   const button = $('submitTreasuryMovementBtn');
   const message = $('treasuryMovementMessage');
