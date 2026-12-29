@@ -1560,6 +1560,29 @@ footer{text-align:center;padding:22px;font-size:11px;color:#8290a2}
     <button class="primary" type="button" id="receivePurchaseBtn">Valider l’achat et réceptionner le stock</button>
   </div>
 </div>
+
+<div class="card" id="purchaseHistoryPanel">
+  <h3>📚 Historique des achats</h3>
+  <p class="smallnote">Consultez les achats réceptionnés et leurs articles. Les données historiques restent inchangées.</p>
+  <div class="grid2">
+    <div class="form-group">
+      <label for="purchaseHistoryFrom">Date début</label>
+      <input type="date" id="purchaseHistoryFrom">
+    </div>
+    <div class="form-group">
+      <label for="purchaseHistoryTo">Date fin</label>
+      <input type="date" id="purchaseHistoryTo">
+    </div>
+  </div>
+  <div class="form-group">
+    <label for="purchaseHistorySearch">Fournisseur ou référence facture</label>
+    <input type="search" id="purchaseHistorySearch" placeholder="Rechercher...">
+  </div>
+  <button class="primary" type="button" id="loadPurchaseHistoryBtn">🔄 Actualiser l’historique</button>
+  <p id="purchaseHistoryMessage" class="message" aria-live="polite"></p>
+  <div id="purchaseHistoryList"><p class="empty">Cliquez sur Actualiser pour afficher les achats.</p></div>
+  <div id="purchaseHistoryDetail" class="card" hidden></div>
+</div>
 <hr>
 <h3>➕ Ajouter un produit</h3>
 
@@ -8528,7 +8551,212 @@ $('loadPurchaseProductsBtn').addEventListener('click', loadPurchaseProductOption
 $('addPurchaseLineBtn').addEventListener('click', addPurchaseReceiptLine);
 $('receivePurchaseBtn').addEventListener('click', submitPurchaseReceipt);
 
- async function enregistrerMouvementStock() {
+const purchaseHistoryState = { rows: [] };
+
+async function loadPurchaseHistory() {
+  const button = $('loadPurchaseHistoryBtn');
+  const message = $('purchaseHistoryMessage');
+  const list = $('purchaseHistoryList');
+  const detail = $('purchaseHistoryDetail');
+  const organisationId = window.activeOrganisationId;
+
+  if (!currentUser || !organisationId) {
+    message.textContent = 'Organisation active ou session introuvable.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Vérification des droits et chargement des achats...';
+  detail.hidden = true;
+
+  try {
+    const { data: canRead, error: permissionError } = await supabase.rpc(
+      'organisation_has_permission',
+      { p_organisation_id: organisationId, p_permission_code: 'inventory.read' }
+    );
+    if (permissionError) throw permissionError;
+    if (canRead !== true) {
+      purchaseHistoryState.rows = [];
+      list.innerHTML = '<p class="empty">Vous ne disposez pas de la permission inventory.read.</p>';
+      message.textContent = 'Accès refusé.';
+      return;
+    }
+
+    let query = supabase
+      .from('purchase_entries')
+      .select('id,supplier_name,invoice_reference,purchase_date,subtotal,discount_amount,transport_cost,additional_cost,total_amount,status,notes,posted_at,created_at')
+      .eq('organisation_id', organisationId)
+      .order('purchase_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(200);
+
+    const dateFrom = $('purchaseHistoryFrom').value;
+    const dateTo = $('purchaseHistoryTo').value;
+    if (dateFrom) query = query.gte('purchase_date', dateFrom);
+    if (dateTo) query = query.lte('purchase_date', dateTo);
+
+    const { data, error } = await query;
+    if (error) throw error;
+
+    const search = $('purchaseHistorySearch').value.trim().toLocaleLowerCase();
+    purchaseHistoryState.rows = (data || []).filter(row =>
+      !search ||
+      String(row.supplier_name || '').toLocaleLowerCase().includes(search) ||
+      String(row.invoice_reference || '').toLocaleLowerCase().includes(search)
+    );
+
+    const money = value => Number(value || 0).toLocaleString('fr-FR', {
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    }) + ' Ar';
+
+    if (!purchaseHistoryState.rows.length) {
+      list.innerHTML = '<p class="empty">Aucun achat trouvé pour ces critères.</p>';
+    } else {
+      list.innerHTML = `
+        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+          <table style="min-width:720px;width:100%;border-collapse:collapse;">
+            <thead><tr>
+              <th>Date</th><th>Fournisseur</th><th>Référence</th>
+              <th>Total</th><th>Statut</th><th>Détails</th>
+            </tr></thead>
+            <tbody>${purchaseHistoryState.rows.map(row => `
+              <tr>
+                <td>${purchaseEscapeHtml(row.purchase_date)}</td>
+                <td>${purchaseEscapeHtml(row.supplier_name || '—')}</td>
+                <td>${purchaseEscapeHtml(row.invoice_reference || '—')}</td>
+                <td style="text-align:right">${money(row.total_amount)}</td>
+                <td>${purchaseEscapeHtml(row.status)}</td>
+                <td><button type="button" class="secondary" data-purchase-detail="${purchaseEscapeHtml(row.id)}">Voir</button></td>
+              </tr>
+            `).join('')}</tbody>
+          </table>
+        </div>
+        <p class="smallnote">Affichage de ${purchaseHistoryState.rows.length} achat(s), maximum 200 par chargement.</p>
+      `;
+    }
+
+    message.textContent = 'Historique actualisé.';
+  } catch (error) {
+    console.error('Erreur historique achats:', error);
+    message.textContent = 'Erreur : ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function showPurchaseHistoryDetail(purchaseId) {
+  const detail = $('purchaseHistoryDetail');
+  const message = $('purchaseHistoryMessage');
+  const organisationId = window.activeOrganisationId;
+  const purchase = purchaseHistoryState.rows.find(row => row.id === purchaseId);
+
+  if (!purchase || !organisationId) return;
+
+  detail.hidden = false;
+  detail.innerHTML = '<p>Chargement des détails...</p>';
+
+  try {
+    const { data: items, error } = await supabase
+      .from('purchase_items')
+      .select('product_name_snapshot,unit_name_snapshot,quantity,conversion_snapshot,quantity_base,unit_purchase_price,discount_amount,additional_cost_allocated,line_total,unit_cost_base,lot_number,manufacture_date,expiry_date')
+      .eq('purchase_id', purchaseId)
+      .eq('organisation_id', organisationId)
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+
+    const money = value => Number(value || 0).toLocaleString('fr-FR', {
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    }) + ' Ar';
+
+    detail.innerHTML = `
+      <h4>Détail de l’achat</h4>
+      <p><strong>Fournisseur :</strong> ${purchaseEscapeHtml(purchase.supplier_name || '—')}</p>
+      <p><strong>Référence :</strong> ${purchaseEscapeHtml(purchase.invoice_reference || '—')}</p>
+      <p><strong>Date :</strong> ${purchaseEscapeHtml(purchase.purchase_date)}</p>
+      <p><strong>Statut :</strong> ${purchaseEscapeHtml(purchase.status)}</p>
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+        <table style="min-width:760px;width:100%;border-collapse:collapse;">
+          <thead><tr>
+            <th>Article</th><th>Quantité achetée</th><th>Unité</th>
+            <th>Conversion</th><th>Quantité de base</th>
+            <th>Prix unitaire</th><th>Remise</th><th>Frais répartis</th><th>Total ligne</th>
+          </tr></thead>
+          <tbody>${(items || []).map(item => `
+            <tr>
+              <td>${purchaseEscapeHtml(item.product_name_snapshot)}</td>
+              <td>${Number(item.quantity).toLocaleString('fr-FR')}</td>
+              <td>${purchaseEscapeHtml(item.unit_name_snapshot)}</td>
+              <td>${Number(item.conversion_snapshot).toLocaleString('fr-FR')}</td>
+              <td>${Number(item.quantity_base).toLocaleString('fr-FR')}</td>
+              <td>${money(item.unit_purchase_price)}</td>
+              <td>${money(item.discount_amount)}</td>
+              <td>${money(item.additional_cost_allocated)}</td>
+              <td>${money(item.line_total)}</td>
+            </tr>
+          `).join('')}</tbody>
+        </table>
+      </div>
+      <p><strong>Sous-total :</strong> ${money(purchase.subtotal)}</p>
+      <p><strong>Remise globale :</strong> ${money(purchase.discount_amount)}</p>
+      <p><strong>Transport :</strong> ${money(purchase.transport_cost)}</p>
+      <p><strong>Autres frais :</strong> ${money(purchase.additional_cost)}</p>
+      <h4>Total : ${money(purchase.total_amount)}</h4>
+      <p><strong>Notes :</strong> ${purchaseEscapeHtml(purchase.notes || '—')}</p>
+      <button type="button" class="secondary" id="closePurchaseHistoryDetailBtn">Fermer les détails</button>
+    `;
+
+    $('closePurchaseHistoryDetailBtn').addEventListener('click', () => {
+      detail.hidden = true;
+      detail.innerHTML = '';
+    });
+    message.textContent = 'Détails de l’achat chargés.';
+  } catch (error) {
+    console.error('Erreur détail achat:', error);
+    detail.innerHTML = '<p class="message">Impossible de charger les détails : ' +
+      purchaseEscapeHtml(error.message) + '</p>';
+  }
+}
+
+$('loadPurchaseHistoryBtn').addEventListener('click', loadPurchaseHistory);
+$('purchaseHistorySearch').addEventListener('input', () => {
+  if (purchaseHistoryState.rows.length) {
+    const search = $('purchaseHistorySearch').value.trim().toLocaleLowerCase();
+    const filtered = purchaseHistoryState.rows.filter(row =>
+      !search ||
+      String(row.supplier_name || '').toLocaleLowerCase().includes(search) ||
+      String(row.invoice_reference || '').toLocaleLowerCase().includes(search)
+    );
+    const list = $('purchaseHistoryList');
+    if (!filtered.length) {
+      list.innerHTML = '<p class="empty">Aucun achat trouvé pour cette recherche.</p>';
+      return;
+    }
+    const money = value => Number(value || 0).toLocaleString('fr-FR', {
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    }) + ' Ar';
+    list.innerHTML = `
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+        <table style="min-width:720px;width:100%;border-collapse:collapse;">
+          <thead><tr><th>Date</th><th>Fournisseur</th><th>Référence</th><th>Total</th><th>Statut</th><th>Détails</th></tr></thead>
+          <tbody>${filtered.map(row => `
+            <tr><td>${purchaseEscapeHtml(row.purchase_date)}</td>
+            <td>${purchaseEscapeHtml(row.supplier_name || '—')}</td>
+            <td>${purchaseEscapeHtml(row.invoice_reference || '—')}</td>
+            <td style="text-align:right">${money(row.total_amount)}</td>
+            <td>${purchaseEscapeHtml(row.status)}</td>
+            <td><button type="button" class="secondary" data-purchase-detail="${purchaseEscapeHtml(row.id)}">Voir</button></td></tr>
+          `).join('')}</tbody>
+        </table>
+      </div>`;
+  }
+});
+$('purchaseHistoryList').addEventListener('click', event => {
+  const button = event.target.closest('button[data-purchase-detail]');
+  if (button) showPurchaseHistoryDetail(button.dataset.purchaseDetail);
+});
+
+async function enregistrerMouvementStock() {
   const button = $('enregistrerMouvementBtn');
   const message = $('mouvementMessage');
 
