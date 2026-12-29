@@ -10207,7 +10207,7 @@ async function showSaleHistoryDetail(saleId) {
       .eq('sale_id', saleId).eq('organisation_id', organisationId).order('line_index');
     if (itemsError) throw itemsError;
     const { data: payments, error: paymentsError } = await supabase.from('sale_payments')
-      .select('reference_code,amount,currency_code,payment_method,received_at,status,external_reference')
+      .select('id,reference_code,amount,currency_code,payment_method,received_at,status,external_reference,void_reason,voided_at')
       .eq('sale_id', saleId).eq('organisation_id', organisationId).order('received_at');
     if (paymentsError) throw paymentsError;
     const { data: accounts, error: accountsError } = await supabase.from('cash_accounts')
@@ -10217,14 +10217,23 @@ async function showSaleHistoryDetail(saleId) {
     const saleTotal = Number(sale.total_amount || 0);
     const salePaid = Number(sale.amount_paid || 0);
     const saleRemaining = saleTotal - salePaid;
-    const paymentRows = (payments || []).map(p => '<tr><td>' + saleSafe(new Date(p.received_at).toLocaleString('fr-FR')) +
-      '</td><td><strong>' + saleSafe(p.reference_code) + '</strong></td><td class="sale-number">' + saleMoney(p.amount) +
-      '</td><td>' + saleSafe(p.payment_method) + '</td><td>' +
-      (p.status === 'LEGACY_UNALLOCATED' ? 'Historique non affecté à une caisse' : saleSafe(p.status)) + '</td></tr>').join('');
+    const paymentRows = (payments || []).map(p => {
+      const statusLabel = p.status === 'LEGACY_UNALLOCATED'
+        ? 'Historique non affecté à une caisse'
+        : p.status === 'VOID' ? 'ANNULÉ — ' + saleSafe(p.void_reason || 'Motif non précisé')
+        : saleSafe(p.status);
+      const action = p.status === 'POSTED'
+        ? '<button type="button" class="danger" data-void-payment="' + saleSafe(p.id) + '">Annuler</button>'
+        : '—';
+      return '<tr><td>' + saleSafe(new Date(p.received_at).toLocaleString('fr-FR')) +
+        '</td><td><strong>' + saleSafe(p.reference_code) + '</strong></td><td class="sale-number">' + saleMoney(p.amount) +
+        '</td><td>' + saleSafe(p.payment_method) + '</td><td>' + statusLabel +
+        '</td><td>' + action + '</td></tr>';
+    }).join('');
     const accountOptions = (accounts || []).map(a => '<option value="' + saleSafe(a.id) + '">' +
       saleSafe(a.account_name) + ' (' + saleSafe(a.account_type) + ')</option>').join('');
     detail.innerHTML = `
-      <div class="sale-detail-header"><h4>Vente ${saleSafe(sale.reference_code)}</h4><span class="sale-detail-reference">${saleSafe(sale.reference_code)}</span></div>
+      <div class="sale-detail-header"><h4>Vente ${saleSafe(sale.reference_code)}</h4><span class="sale-detail-reference">${saleSafe(sale.reference_code)}</span><button type="button" class="secondary" id="printSaleReceiptBtn">🖨️ Imprimer le reçu</button></div>
       <h5>Informations générales</h5>
       <div class="sale-detail-table-wrap"><table class="sale-detail-table sale-meta-table"><tbody>
         <tr><th>Référence VOLAMASO</th><td>${saleSafe(sale.reference_code)}</td></tr>
@@ -10245,8 +10254,8 @@ async function showSaleHistoryDetail(saleId) {
         <tr class="sale-balance-row"><th>Reste à payer</th><td class="sale-number"><strong>${saleMoney(saleRemaining)}</strong></td></tr>
       </tbody></table></div>
       <h5>📚 Historique des paiements</h5>
-      <div class="sale-detail-table-wrap"><table class="sale-detail-table"><thead><tr><th>Date</th><th>Référence</th><th>Montant</th><th>Mode</th><th>Statut</th></tr></thead>
-      <tbody>${paymentRows || '<tr><td colspan="5">Aucun paiement enregistré.</td></tr>'}</tbody></table></div>
+      <div class="sale-detail-table-wrap"><table class="sale-detail-table"><thead><tr><th>Date</th><th>Référence</th><th>Montant</th><th>Mode</th><th>Statut</th><th>Action</th></tr></thead>
+      <tbody>${paymentRows || '<tr><td colspan="6">Aucun paiement enregistré.</td></tr>'}</tbody></table></div>
       ${saleRemaining > 0 && accounts?.length ? `
         <h5>＋ Enregistrer un paiement complémentaire</h5>
         <div class="form-group"><label>Compte de réception</label><select id="salePaymentAccount"><option value="">Choisir une caisse/un compte</option>${accountOptions}</select></div>
@@ -10260,6 +10269,72 @@ async function showSaleHistoryDetail(saleId) {
       ${sale.notes ? '<h5>Notes</h5><p class="sale-detail-notes">' + saleSafe(sale.notes) + '</p>' : ''}
     `;
     detail.hidden = false;
+    const printButton = $('printSaleReceiptBtn');
+    if (printButton) printButton.addEventListener('click', () => {
+      const printWindow = window.open('', '_blank', 'width=820,height=900');
+      if (!printWindow) {
+        alert('Autorisez les fenêtres contextuelles pour imprimer le reçu.');
+        return;
+      }
+      const itemRows = items.map(item =>
+        '<tr><td>' + saleSafe(item.product_name) + '</td><td style="text-align:right">' +
+        saleSafe(item.quantity) + ' ' + saleSafe(item.unit_name_snapshot) +
+        '</td><td style="text-align:right">' + saleMoney(item.unit_price) +
+        '</td><td style="text-align:right">' + saleMoney(item.line_total) + '</td></tr>'
+      ).join('');
+      const receiptPaymentRows = (payments || []).map(p =>
+        '<tr><td>' + saleSafe(new Date(p.received_at).toLocaleString('fr-FR')) +
+        '</td><td>' + saleSafe(p.reference_code) + '</td><td>' + saleSafe(p.status) +
+        '</td><td style="text-align:right">' + saleMoney(p.amount) + '</td></tr>'
+      ).join('');
+      const receiptHtml = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Reçu ' +
+        saleSafe(sale.reference_code) + '</title><style>body{font:14px Arial,sans-serif;color:#172033;margin:28px}' +
+        'h1,h2,p{text-align:center}h1{margin-bottom:4px}table{width:100%;border-collapse:collapse;margin:14px 0}' +
+        'th,td{border:1px solid #777;padding:8px;text-align:left}th{background:#eee}.total{font-size:18px;font-weight:bold}' +
+        '.muted{color:#555;font-size:12px}@media print{body{margin:10mm}}</style></head><body>' +
+        '<h1>VOLAMASO</h1><p>REÇU DE VENTE</p><hr><p><strong>Référence :</strong> ' +
+        saleSafe(sale.reference_code) + '<br><strong>Date :</strong> ' +
+        saleSafe(new Date(sale.sale_date).toLocaleString('fr-FR')) + '<br><strong>Client :</strong> ' +
+        saleSafe(sale.customer_name || '—') + '</p><table><thead><tr><th>Article</th><th>Quantité</th>' +
+        '<th>Prix unitaire</th><th>Total</th></tr></thead><tbody>' + itemRows + '</tbody></table>' +
+        '<p class="total">Total : ' + saleMoney(saleTotal) + '</p><p>Payé net : ' +
+        saleMoney(salePaid) + ' — Reste : ' + saleMoney(saleRemaining) + '</p><h2>Paiements</h2>' +
+        '<table><thead><tr><th>Date</th><th>Référence</th><th>Statut</th><th>Montant</th></tr></thead><tbody>' +
+        (receiptPaymentRows || '<tr><td colspan="4">Aucun paiement</td></tr>') +
+        '</tbody></table><p class="muted">Document généré par VOLAMASO. Conservez ce reçu.</p></body></html>';
+      printWindow.document.open();
+      printWindow.document.write(receiptHtml);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(() => printWindow.print(), 250);
+    });
+    detail.querySelectorAll('[data-void-payment]').forEach(voidButton => {
+      voidButton.addEventListener('click', async () => {
+        const reason = prompt('Antony fanitsiana / annulation (farafahakeliny 5 caractères) :');
+        if (reason === null) return;
+        if (reason.trim().length < 5) {
+          alert('Mila antony mazava misy tarehintsoratra 5 farafahakeliny.');
+          return;
+        }
+        if (!confirm('Hanafoana ity paiement ity ve ianao? Haverina amin’ny trosan’ny mpanjifa ny vola ary hisy sortie de caisse voarakitra. Tsy ho voafafa ny tantara.')) return;
+        voidButton.disabled = true;
+        try {
+          const { data, error } = await supabase.rpc('void_sale_payment_v1', {
+            p_organisation_id: organisationId,
+            p_payment_id: voidButton.dataset.voidPayment,
+            p_reason: reason.trim()
+          });
+          if (error) throw error;
+          alert('Paiement annulé. Référence de correction : ' + data.reversal_reference);
+          await loadSalesHistory();
+          await loadTreasuryAccounts();
+          await showSaleHistoryDetail(sale.id);
+        } catch (error) {
+          alert('Erreur : ' + error.message);
+          voidButton.disabled = false;
+        }
+      });
+    });
     const payButton = $('submitSalePaymentBtn');
     if (payButton) payButton.addEventListener('click', async () => {
       const message = $('salePaymentMessage');
